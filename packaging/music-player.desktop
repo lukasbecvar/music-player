@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Music Player
+GenericName=Music Player
+Comment=Play the music stored on this computer
+Exec=music-player
+Icon=music-player
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=music;audio;mp3;flac;playlist;album;
+StartupWMClass=music-player

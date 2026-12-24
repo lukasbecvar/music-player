@@ -1,0 +1,24 @@
+#pragma once
+
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace mp
+{
+	std::string foldText(std::string_view s); // lower case without diacritics: "Žluté" -> "zlute"
+	std::string sortKey(std::string_view s); // compares bytewise in Czech order: c < č, h < ch < i, numbers by value
+
+	// Windows-1250 bytes in fields declared as Latin-1; needs all texts of a file, one short name is not enough evidence
+	bool looksLikeCp1250(std::string_view s);
+	std::string repairTag(std::string_view s, bool cp1250); // always clean UTF-8
+	std::string cp1250ToUtf8(std::string_view s);
+
+	// several artists in one tag: "Tyga/A Boogie", "Zuna; Azet"; names like AC/DC stay whole
+	std::vector<std::string> splitArtists(std::string_view s);
+	std::string displayArtists(std::string_view s); // "Tyga, A Boogie"
+
+	std::string titleFromFileName(std::string_view fileName); // "03 - Odjezdy.mp3" -> "Odjezdy"
+	int parseNumber(std::string_view s); // "4/12" -> 4, 0 when there is none
+	int parseYear(std::string_view s); // "2017-04-14" -> 2017, 0 when there is none
+}
