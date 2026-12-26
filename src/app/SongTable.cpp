@@ -61,6 +61,34 @@ namespace mp::screens
 			}
 		}
 
+		// the list follows the music from song to song; shuffled it would only jump around
+		const PlayQueue::Item *item = app.player->queue().current();
+		if (item && !rows.empty() && !app.drag.active)
+		{
+			const auto [it, opened] = app.followed.try_emplace(spec.key, App::Followed{item->uid, 0});
+			App::Followed &f = it->second;
+			if (!opened && f.uid != item->uid)
+			{
+				f.uid = item->uid;
+				// a playlist can hold a song twice, the one after the last is meant
+				for (size_t k = 1; k <= rows.size() && !app.player->queue().shuffle(); ++k)
+				{
+					const size_t i = (f.row + k) % rows.size();
+					if (rows[i].track != item->track)
+					{
+						continue;
+					}
+					f.row = i;
+					const float y = rowTop(i), at = ui.scrollOffset(scroll);
+					if (y < at + kColumnsH || y + rowH > at + r.h)
+					{
+						ui.scrollTo(scroll, std::clamp(y - (r.h - rowH) / 2, 0.f, std::max(0.f, total - r.h)));
+					}
+					break;
+				}
+			}
+		}
+
 		const float off = ui.beginScroll(scroll, r, total);
 		const float top = r.y - off;
 		if (spec.header)

@@ -8,7 +8,6 @@ Version:        %{mp_version}
 Release:        1
 Summary:        Offline music player
 License:        MIT
-BuildArch:      x86_64
 AutoReqProv:    no
 Requires:       glibc >= 2.35
 Recommends:     mesa-libGL mesa-libEGL libxkbcommon libwayland-client libX11 dbus-libs pulseaudio-libs

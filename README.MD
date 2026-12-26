@@ -1,7 +1,7 @@
 # Music Player
 An offline music player: it reads a folder with music and offers it by song, album and artist, with playlists and a queue.
 **Music files are never changed** and the app never connects to the internet.
-C++20 · custom UI on SDL3 · FFmpeg · SQLite. One binary for Linux and Windows.
+C++20 · custom UI on SDL3 · FFmpeg · SQLite. One binary for Linux (x86-64, ARM64) and Windows.
 
 ## Preview
 ![preview](.github/assets/preview.png)
@@ -25,12 +25,13 @@ Packages: `./build.sh appimage | deb | rpm | windows | release`. The Windows too
 - **Release** (`.github/workflows/release.yml`): when a GitHub release is published, separate jobs build and attach:
   | file | for |
   |---|---|
-  | `music-player-<ver>-linux-x86_64` | the plain Linux binary |
-  | `MusicPlayer-<ver>-x86_64.AppImage` | any distribution |
-  | `music-player_<ver>_amd64.deb` | Debian / Ubuntu |
-  | `music-player-<ver>-1.x86_64.rpm` | Fedora / openSUSE / RHEL |
-  | `MusicPlayer-<ver>-windows-x64.exe` | Windows (single file) |
+  | `music-player-<ver>-linux-x86_64`, `…-aarch64` | the plain Linux binary |
+  | `MusicPlayer-<ver>-x86_64.AppImage`, `…-aarch64.AppImage` | any distribution |
+  | `music-player_<ver>_amd64.deb`, `…_arm64.deb` | Debian / Ubuntu |
+  | `music-player-<ver>-1.x86_64.rpm`, `….aarch64.rpm` | Fedora / openSUSE / RHEL |
+  | `MusicPlayer-<ver>-windows-x64.exe` | Windows on x86-64 (single file) |
   | `SHA256SUMS` | checksums |
+  The Linux files are built for x86-64 and 64-bit ARM, each on a machine of its own kind.
   The version comes from the tag (`v1.2.0` → `1.2.0`). The Linux files need glibc 2.35+ (Debian 12, Ubuntu 22.04, Fedora 36 and newer).
 
 ## Features
@@ -39,7 +40,7 @@ Packages: `./build.sh appimage | deb | rpm | windows | release`. The Windows too
 - **Views:** all songs, albums with covers, artists, playlists and the queue. Songs sort by title, artist, album, year, date added, length and file name; every view remembers its sorting. Czech alphabet order, natural numbers.
 - **Search:** in songs, albums, artists or the open playlist, without regard to case and diacritics.
 - **Playlists:** right-click songs, a selection or an album, or drag them onto a playlist in the sidebar. Order by dragging. Export and import of M3U8.
-- **Queue:** playing a song queues the whole list it is in, as shown. Play next, Add to queue, shuffle, repeat all or one, order by dragging. It is restored after a restart, paused.
+- **Queue:** playing a song queues the whole list it is in, as shown. Play next, Add to queue, shuffle, repeat all or one, order by dragging. The list scrolls along with the playing song, except in shuffle. The queue is restored after a restart, paused.
 - **Sound:** no gap between songs, ReplayGain by song or album (or off), follows the default sound device. A damaged file is skipped with a message; after five in a row the player stops.
 - **Desktop:** media keys and the system's player controls through MPRIS on Linux. A second start brings the running window forward.
 - **Quiet:** the window is drawn only when something changes.

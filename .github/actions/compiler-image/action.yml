@@ -16,6 +16,6 @@ runs:
         tags: music-player-compiler:${{ inputs.target }}
         build-args: JOBS=2
         cache-from: |
-          type=gha,scope=compiler-${{ inputs.target }}
-          type=gha,scope=compiler-linux
-        cache-to: type=gha,scope=compiler-${{ inputs.target }},mode=max
+          type=gha,scope=compiler-${{ runner.arch }}-${{ inputs.target }}
+          type=gha,scope=compiler-${{ runner.arch }}-linux
+        cache-to: type=gha,scope=compiler-${{ runner.arch }}-${{ inputs.target }},mode=max

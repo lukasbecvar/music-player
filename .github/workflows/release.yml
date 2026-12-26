@@ -22,8 +22,14 @@ env:
 
 jobs:
   linux:
-    name: Linux binary + AppImage
-    runs-on: ubuntu-24.04
+    name: Linux binary + AppImage (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-24.04 }
+          - { arch: aarch64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -35,15 +41,21 @@ jobs:
           target: linux
       - name: Build
         run: JOBS=$(nproc) CPUS=$(nproc) MEM=6g ./build.sh test && JOBS=$(nproc) CPUS=$(nproc) MEM=6g ./build.sh appimage
-      - run: mv dist/music-player "dist/music-player-$VERSION-linux-x86_64"
+      - run: mv dist/music-player "dist/music-player-$VERSION-linux-${{ matrix.arch }}"
       - uses: ./.github/actions/publish
         with:
-          name: linux
-          files: dist/music-player-*-linux-x86_64 dist/*.AppImage
+          name: linux-${{ matrix.arch }}
+          files: dist/music-player-*-linux-${{ matrix.arch }} dist/*.AppImage
 
   deb:
-    name: Debian package
-    runs-on: ubuntu-24.04
+    name: Debian package (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-24.04 }
+          - { arch: aarch64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -56,12 +68,18 @@ jobs:
       - run: JOBS=$(nproc) CPUS=$(nproc) MEM=6g ./build.sh deb
       - uses: ./.github/actions/publish
         with:
-          name: deb
+          name: deb-${{ matrix.arch }}
           files: dist/*.deb
 
   rpm:
-    name: Fedora package
-    runs-on: ubuntu-24.04
+    name: Fedora package (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-24.04 }
+          - { arch: aarch64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -74,7 +92,7 @@ jobs:
       - run: JOBS=$(nproc) CPUS=$(nproc) MEM=6g ./build.sh rpm
       - uses: ./.github/actions/publish
         with:
-          name: rpm
+          name: rpm-${{ matrix.arch }}
           files: dist/*.rpm
 
   windows:

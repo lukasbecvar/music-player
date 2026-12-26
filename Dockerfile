@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # music-player compiler image
 #
-#   target "linux"    native Linux builds + AppImage/.deb/.rpm   (local builds: ./build.sh)
+#   target "linux"    native Linux builds + AppImage/.deb/.rpm, x86_64 or aarch64 like the machine (local builds: ./build.sh)
 #   target "windows"  linux + MinGW-w64 cross compiler            (GitHub release)
 #
 # Each prefix /opt/deps/<target> holds static SDL3 and an audio-only FFmpeg; SQLite is compiled with the app from /opt/deps/src/sqlite.
@@ -81,8 +81,8 @@ ENV JOBS=${JOBS}
 RUN mp-build-deps linux
 
 # AppImage runtime: only concatenated in front of the squashfs image, never executed.
-ARG APPIMAGE_RUNTIME=https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64
-RUN mkdir -p /opt/appimage && wget -q -O /opt/appimage/runtime-x86_64 "${APPIMAGE_RUNTIME}" \
+ARG APPIMAGE_RUNTIME=https://github.com/AppImage/type2-runtime/releases/download/continuous
+RUN mkdir -p /opt/appimage && wget -q -O /opt/appimage/runtime "${APPIMAGE_RUNTIME}/runtime-$(uname -m)" \
     && chmod -R a+rX /opt/appimage /opt/deps/src
 
 WORKDIR /src

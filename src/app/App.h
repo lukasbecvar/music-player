@@ -143,6 +143,12 @@ namespace mp
 			std::string search, dataDir, cacheDir;
 			std::map<std::string, std::set<uint64_t>> selected; // per list
 			std::map<std::string, size_t> anchor; // where a Shift selection starts, keyboard position
+			struct Followed
+			{
+				uint64_t uid = 0; // queue item the list has already scrolled to
+				size_t row = 0;
+			};
+			std::map<std::string, Followed> followed;
 			Drag drag;
 			Dialog dialog;
 			std::string typedDir; // text field of the first run

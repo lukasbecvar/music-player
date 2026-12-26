@@ -3,9 +3,10 @@
 #
 #   ./build.sh            native Linux build for this machine  -> dist/music-player
 #   ./build.sh test       unit tests
-#   ./build.sh appimage   dist/MusicPlayer-<ver>-x86_64.AppImage
-#   ./build.sh deb        dist/music-player_<ver>_amd64.deb          (Debian / Ubuntu)
-#   ./build.sh rpm        dist/music-player-<ver>-1.x86_64.rpm       (Fedora / openSUSE / RHEL)
+#   ./build.sh appimage   dist/MusicPlayer-<ver>-<arch>.AppImage
+#   ./build.sh deb        dist/music-player_<ver>_<arch>.deb         (Debian / Ubuntu)
+#   ./build.sh rpm        dist/music-player-<ver>-1.<arch>.rpm       (Fedora / openSUSE / RHEL)
+#                         <arch> is the one of this machine: x86_64/amd64 or aarch64/arm64
 #   ./build.sh windows    dist/MusicPlayer-<ver>-windows-x64.exe     (static; uses the "windows" image)
 #   ./build.sh release    tests + all of the above + SHA256SUMS       (what the GitHub release runs)
 #   ./build.sh image      (re)build the local compiler image (Linux only; "image windows" for the other)
@@ -24,6 +25,7 @@ VERSION=${VERSION:-$(sed -n 's/^project(MusicPlayer VERSION \([0-9.]*\).*/\1/p' 
 if [ "${1:-}" = "--inside" ]; then
     shift
     mkdir -p dist build
+    arch=$(uname -m)
     build_dir() { nice -n 19 cmake --build "$1" --parallel "$JOBS" ${2:+--target "$2"}; }
     configure_linux() {
         cmake -S . -B build/linux -G Ninja -Wno-dev -DCMAKE_BUILD_TYPE=Release -DMP_VERSION="$VERSION" >/dev/null
@@ -69,8 +71,8 @@ if [ "${1:-}" = "--inside" ]; then
         ln -s music-player.png "$ad/.DirIcon"
         rm -f build/app.squashfs
         mksquashfs "$ad" build/app.squashfs -root-owned -noappend -quiet -processors "$JOBS"
-        out="dist/MusicPlayer-$VERSION-x86_64.AppImage"
-        cat /opt/appimage/runtime-x86_64 build/app.squashfs > "$out"
+        out="dist/MusicPlayer-$VERSION-$arch.AppImage"
+        cat /opt/appimage/runtime build/app.squashfs > "$out"
         chmod 755 "$out"
         ;;
     deb)
@@ -78,16 +80,17 @@ if [ "${1:-}" = "--inside" ]; then
         root=build/deb/music-player; rm -rf build/deb
         install_tree "$root"
         mkdir -p "$root/DEBIAN"
+        deb_arch=$(dpkg --print-architecture)
         size=$(du -sk "$root/usr" | cut -f1)
-        sed -e "s/@VERSION@/$VERSION/" -e "s/@SIZE@/$size/" packaging/debian/control > "$root/DEBIAN/control"
-        dpkg-deb --root-owner-group -Zxz --build "$root" "dist/music-player_${VERSION}_amd64.deb" >/dev/null
+        sed -e "s/@VERSION@/$VERSION/" -e "s/@SIZE@/$size/" -e "s/@ARCH@/$deb_arch/" packaging/debian/control > "$root/DEBIAN/control"
+        dpkg-deb --root-owner-group -Zxz --build "$root" "dist/music-player_${VERSION}_$deb_arch.deb" >/dev/null
         ;;
     rpm)
         [ -x dist/music-player ] || linux_binary
         top="$PWD/build/rpm"; rm -rf "$top"; mkdir -p "$top/SOURCES"
         install_tree "$top/SOURCES/root"
         rpmbuild -bb --quiet --define "_topdir $top" --define "mp_version $VERSION" --define "mp_root $top/SOURCES/root" packaging/fedora/music-player.spec
-        cp "$top"/RPMS/x86_64/music-player-"$VERSION"-1.x86_64.rpm dist/
+        cp "$top"/RPMS/"$arch"/music-player-"$VERSION"-1."$arch".rpm dist/
         ;;
     windows)
         [ -x build/linux/mp-icongen ] || { configure_linux; build_dir build/linux mp-icongen; }
@@ -170,6 +173,6 @@ release)
     run linux checksums
     ls -lh dist/
     ;;
--h | --help | help) sed -n '2,18p' "$0" ;;
-*) sed -n '2,18p' "$0"; mp_error "unknown target $target"; exit 2 ;;
+-h | --help | help) sed -n '2,19p' "$0" ;;
+*) sed -n '2,19p' "$0"; mp_error "unknown target $target"; exit 2 ;;
 esac
