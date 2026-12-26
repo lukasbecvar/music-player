@@ -1,5 +1,6 @@
 #include "app/Screens.h"
 #include "core/Util.h"
+#include "library/Text.h"
 
 namespace mp::screens
 {
@@ -57,7 +58,7 @@ namespace mp::screens
 			const Rect link{x, y + 4, nameW, 24};
 			const Ui::Hit hit = ui.interact(ui.id("album-artist"), link);
 			g.textIn(FontWeight::SemiBold, 14, link, a->artist, artist && hit.hovered ? ui.t.accent : ui.t.text);
-			const std::string info = (a->year ? " · " + std::to_string(a->year) : "") + " · " + formatCount(int64_t(a->tracks.size()), "song", "songs") + " · " + formatLength(a->durationMs);
+			const std::string info = (a->date ? " · " + formatDate(a->date) : "") + " · " + formatCount(int64_t(a->tracks.size()), "song", "songs") + " · " + formatLength(a->durationMs);
 			g.textIn(FontWeight::Regular, 14, {x + nameW, y + 4, std::max(0.f, w - nameW), 24}, info, ui.t.textDim);
 			if (artist && hit.hovered)
 			{

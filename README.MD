@@ -23,7 +23,7 @@ Packages: `./build.sh appimage | deb | rpm | windows | release`. The Windows too
 ## Features
 - **Formats:** MP3, FLAC, M4A (AAC, ALAC), OGG, Opus, WAV, AIFF, WMA, APE and WavPack.
 - **Library:** the folder is read in the background and songs appear as they are found. Later starts read only new and changed files. A moved or renamed file keeps its place in playlists, a missing one stays there greyed out. When the disk is not connected the library stays and offers Try again.
-- **Views:** all songs, albums with covers, artists, playlists and the queue. Songs sort by title, artist, album, year, date added, length and file name; every view remembers its sorting. Czech alphabet order, natural numbers.
+- **Views:** all songs, albums with covers, artists, playlists and the queue. Songs sort by title, artist, album, release date, date added, length and file name; every view remembers its sorting. Czech alphabet order, natural numbers.
 - **Search:** in songs, albums, artists or the open playlist, without regard to case and diacritics.
 - **Playlists:** right-click songs, a selection or an album, or drag them onto a playlist in the sidebar. Order by dragging. Export and import of M3U8.
 - **Queue:** playing a song queues the whole list it is in, as shown. Play next, Add to queue, shuffle, repeat all or one, order by dragging. The list scrolls along with the playing song, except in shuffle. The queue is restored after a restart, paused.

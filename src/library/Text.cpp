@@ -2,6 +2,7 @@
 #include "core/Util.h"
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 
 namespace mp
 {
@@ -441,5 +442,84 @@ namespace mp
 			}
 		}
 		return 0;
+	}
+
+	int parseDate(std::string_view s)
+	{
+		const int year = parseYear(s);
+		if (!year)
+		{
+			return 0;
+		}
+		// numbers up to the first thing that does not belong to a date, such as the time of day
+		std::vector<std::string_view> parts;
+		for (size_t i = s.find_first_of("0123456789"); i < s.size() && parts.size() < 3;)
+		{
+			size_t end = i;
+			while (end < s.size() && std::isdigit(static_cast<unsigned char>(s[end])))
+			{
+				++end;
+			}
+			parts.push_back(s.substr(i, end - i));
+			i = end;
+			while (i < s.size() && std::string_view("-./ ").find(s[i]) != std::string_view::npos)
+			{
+				++i;
+			}
+			if (i == end || i >= s.size() || !std::isdigit(static_cast<unsigned char>(s[i])))
+			{
+				break;
+			}
+		}
+		const auto at = [&](size_t i)
+		{
+			return i < parts.size() && parts[i].size() <= 4 ? parseNumber(parts[i]) : 0;
+		};
+		int month = 0, day = 0;
+		if (parts[0].size() == 8)
+		{
+			month = parseNumber(parts[0].substr(4, 2));
+			day = parseNumber(parts[0].substr(6, 2));
+		}
+		else if (at(0) == year)
+		{
+			month = at(1);
+			day = at(2);
+		}
+		else if (at(2) == year)
+		{
+			day = at(0);
+			month = at(1);
+			if (month > 12) // written the American way
+			{
+				std::swap(day, month);
+			}
+		}
+		else if (at(1) == year)
+		{
+			month = at(0);
+		}
+		if (month < 1 || month > 12)
+		{
+			return year * 10000;
+		}
+		const std::chrono::year_month_day full{std::chrono::year(year), std::chrono::month(unsigned(month)), std::chrono::day(unsigned(day))};
+		return year * 10000 + month * 100 + (full.ok() ? day : 0);
+	}
+
+	std::string formatDate(int date)
+	{
+		static const char *months[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+		const int month = date / 100 % 100, day = date % 100;
+		std::string s = date ? std::to_string(date / 10000) : "";
+		if (month >= 1 && month <= 12)
+		{
+			s = months[month - 1] + (" " + s);
+			if (day)
+			{
+				s = std::to_string(day) + " " + s;
+			}
+		}
+		return s;
 	}
 }

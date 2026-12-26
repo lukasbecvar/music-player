@@ -7,7 +7,7 @@ namespace mp
 {
 	namespace
 	{
-		constexpr int kSchema = 1;
+		constexpr int kSchema = 2;
 
 		Stmt::Value gain(const std::optional<float> &g)
 		{
@@ -77,6 +77,17 @@ namespace mp
 		{
 			return true;
 		}
+		if (version == 1)
+		{
+			// had only the year; without its time every file looks changed and the next scan reads the whole date
+			return exec(R"(
+				BEGIN;
+				ALTER TABLE tracks RENAME COLUMN year TO date;
+				UPDATE tracks SET date = date * 10000, mtime = 0;
+				PRAGMA user_version = 2;
+				COMMIT;
+			)", error);
+		}
 		return exec(R"(
 			BEGIN;
 			CREATE TABLE tracks (
@@ -87,7 +98,7 @@ namespace mp
 				added INTEGER NOT NULL,
 				missing INTEGER NOT NULL DEFAULT 0,
 				title TEXT NOT NULL, artist TEXT NOT NULL, album TEXT NOT NULL, album_artist TEXT NOT NULL,
-				track INTEGER NOT NULL, disc INTEGER NOT NULL, year INTEGER NOT NULL,
+				track INTEGER NOT NULL, disc INTEGER NOT NULL, date INTEGER NOT NULL,
 				duration_ms INTEGER NOT NULL,
 				cover TEXT NOT NULL,
 				track_gain REAL, album_gain REAL, track_peak REAL NOT NULL, album_peak REAL NOT NULL
@@ -105,7 +116,7 @@ namespace mp
 			) WITHOUT ROWID;
 			CREATE INDEX playlist_items_track ON playlist_items(track_id);
 			CREATE TABLE state (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
-			PRAGMA user_version = 1;
+			PRAGMA user_version = 2;
 			COMMIT;
 		)", error);
 	}
@@ -114,7 +125,7 @@ namespace mp
 	{
 		const std::lock_guard l(m_mutex);
 		std::vector<Track> out;
-		Stmt s(m_db, "SELECT id, path, size, mtime, added, missing, title, artist, album, album_artist, track, disc, year, duration_ms, cover, "
+		Stmt s(m_db, "SELECT id, path, size, mtime, added, missing, title, artist, album, album_artist, track, disc, date, duration_ms, cover, "
 			"track_gain, album_gain, track_peak, album_peak FROM tracks");
 		while (s.step())
 		{
@@ -131,7 +142,7 @@ namespace mp
 			t.tags.albumArtist = s.text(9);
 			t.tags.track = s.int32(10);
 			t.tags.disc = s.int32(11);
-			t.tags.year = s.int32(12);
+			t.tags.date = s.int32(12);
 			t.tags.durationMs = s.int64(13);
 			t.cover = s.text(14);
 			if (!s.isNull(15))
@@ -153,9 +164,9 @@ namespace mp
 	{
 		const std::lock_guard l(m_mutex);
 		Transaction tx(m_db);
-		Stmt insert(m_db, "INSERT INTO tracks (path, size, mtime, added, missing, title, artist, album, album_artist, track, disc, year, duration_ms, cover, "
+		Stmt insert(m_db, "INSERT INTO tracks (path, size, mtime, added, missing, title, artist, album, album_artist, track, disc, date, duration_ms, cover, "
 			"track_gain, album_gain, track_peak, album_peak) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
-		Stmt update(m_db, "UPDATE tracks SET path=?, size=?, mtime=?, added=?, missing=?, title=?, artist=?, album=?, album_artist=?, track=?, disc=?, year=?, "
+		Stmt update(m_db, "UPDATE tracks SET path=?, size=?, mtime=?, added=?, missing=?, title=?, artist=?, album=?, album_artist=?, track=?, disc=?, date=?, "
 			"duration_ms=?, cover=?, track_gain=?, album_gain=?, track_peak=?, album_peak=? WHERE id=?");
 		std::vector<size_t> created;
 		for (size_t i = 0; i < batch.size(); ++i)
@@ -164,7 +175,7 @@ namespace mp
 			Stmt &s = t.id ? update : insert;
 			s.reset();
 			s.bind(t.path, t.size, t.mtime, t.added, int(t.missing), t.tags.title, t.tags.artist, t.tags.album, t.tags.albumArtist, t.tags.track, t.tags.disc,
-				t.tags.year, t.tags.durationMs, t.cover, gain(t.tags.trackGain), gain(t.tags.albumGain), double(t.tags.trackPeak), double(t.tags.albumPeak));
+				t.tags.date, t.tags.durationMs, t.cover, gain(t.tags.trackGain), gain(t.tags.albumGain), double(t.tags.trackPeak), double(t.tags.albumPeak));
 			if (t.id)
 			{
 				s.bindAt(19, t.id);

@@ -21,4 +21,6 @@ namespace mp
 	std::string titleFromFileName(std::string_view fileName); // "03 - Odjezdy.mp3" -> "Odjezdy"
 	int parseNumber(std::string_view s); // "4/12" -> 4, 0 when there is none
 	int parseYear(std::string_view s); // "2017-04-14" -> 2017, 0 when there is none
+	int parseDate(std::string_view s); // "2017-04-14", "20170414", "14.4.2017" -> 20170414, "2017" -> 20170000, 0 when there is none
+	std::string formatDate(int date); // 14 Apr 2017, Apr 2017 or 2017
 }

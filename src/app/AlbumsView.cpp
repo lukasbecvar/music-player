@@ -24,7 +24,7 @@ namespace mp::screens
 		const float off = ui.beginScroll(ui.id("grid"), r, headerH + albumGridHeight(ui, r.w, list.size()) + 16);
 		const Rect in{r.x + 24, r.y - off, r.w - 48, headerH};
 		listHeader(app, ui, in, "Albums", formatCount(int64_t(list.size()), "album", "albums"), {});
-		sortButton(app, ui, {in.x, in.y + 26, in.w, 36}, "albums", {SortBy::Artist, false}, {{SortBy::Title, "Title"}, {SortBy::Artist, "Artist"}, {SortBy::Year, "Year"}, {SortBy::Added, "Date added"}, {SortBy::Length, "Length"}});
+		sortButton(app, ui, {in.x, in.y + 26, in.w, 36}, "albums", {SortBy::Artist, false}, {{SortBy::Title, "Title"}, {SortBy::Artist, "Artist"}, {SortBy::Released, "Release date"}, {SortBy::Added, "Date added"}, {SortBy::Length, "Length"}});
 		if (list.empty())
 		{
 			ui.g.textIn(FontWeight::Regular, 14, {in.x, in.bottom() + 10, in.w, 24}, "Nothing found for \"" + app.search + "\"", ui.t.textDim);

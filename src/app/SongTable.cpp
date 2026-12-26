@@ -1,5 +1,6 @@
 #include "app/Screens.h"
 #include "core/Util.h"
+#include "library/Text.h"
 #include <algorithm>
 #include <cmath>
 
@@ -108,11 +109,11 @@ namespace mp::screens
 
 		// columns
 		const float x = r.x + kPad, right = r.right() - kPad;
-		const float timeW = 64, yearW = r.w > 720 ? 70.f : 0.f;
+		const float timeW = 64, dateW = r.w > 720 ? std::ceil(g.textWidth(FontWeight::Regular, 13, "30 Nov 2020")) + 32 : 0.f;
 		const float albumW = spec.album && r.w > 560 ? std::floor((right - x) * 0.3f) : 0.f;
 		const float leadW = 44, coverW = spec.cover ? 54.f : 0.f;
-		const float titleX = x + leadW + coverW, titleW = right - timeW - yearW - albumW - titleX - 16;
-		const float albumX = titleX + titleW + 16, yearX = albumX + albumW;
+		const float titleX = x + leadW + coverW, titleW = right - timeW - dateW - albumW - titleX - 16;
+		const float albumX = titleX + titleW + 16, dateX = albumX + albumW;
 		auto numberW = [&](float w)
 		{
 			return w - 16;
@@ -204,9 +205,9 @@ namespace mp::screens
 			{
 				g.textIn(FontWeight::Regular, 13, {albumX, rr.y, albumW - 16, rr.h}, track->album, second);
 			}
-			if (yearW > 0 && track->tags.year)
+			if (dateW > 0 && track->tags.date)
 			{
-				g.textIn(FontWeight::Regular, 13, {yearX, rr.y, numberW(yearW), rr.h}, std::to_string(track->tags.year), second, 2);
+				g.textIn(FontWeight::Regular, 13, {dateX, rr.y, numberW(dateW), rr.h}, formatDate(track->tags.date), second, 2);
 			}
 			g.textIn(FontWeight::Regular, 13, {right - timeW, rr.y, timeW - 8, rr.h}, formatTime(track->tags.durationMs), second, 2);
 
@@ -331,7 +332,7 @@ namespace mp::screens
 				}
 				if (h.clicked)
 				{
-					app.settings.setSorting(spec.sorting, {by, used ? !sorting.descending : by == SortBy::Year});
+					app.settings.setSorting(spec.sorting, {by, used ? !sorting.descending : by == SortBy::Released});
 				}
 			}
 			const float w = g.textWidth(FontWeight::SemiBold, 12, name);
@@ -348,9 +349,9 @@ namespace mp::screens
 		{
 			column("Album", SortBy::Album, {albumX, ty, albumW - 16, kColumnsH}, 0);
 		}
-		if (yearW > 0)
+		if (dateW > 0)
 		{
-			column("Year", SortBy::Year, {yearX, ty, numberW(yearW), kColumnsH}, 2);
+			column("Released", SortBy::Released, {dateX, ty, numberW(dateW), kColumnsH}, 2);
 		}
 		column("Time", SortBy::Length, {right - timeW, ty, timeW - 8, kColumnsH}, 2);
 		ui.endScroll();

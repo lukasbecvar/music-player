@@ -5,6 +5,7 @@
 #include "library/Playlists.h"
 #include "library/Scanner.h"
 #include "library/TagReader.h"
+#include <sqlite3.h>
 
 using namespace mp;
 using test::TempDir;
@@ -79,7 +80,7 @@ TEST_CASE("tags of every supported format")
 		CHECK(t->title == "Žluté světlo");
 		CHECK(t->artist == "Kabinet 9");
 		CHECK(t->album == "Noční směna");
-		CHECK(t->year == 2019);
+		CHECK(t->date == (std::string(name) == "full.ape" ? 20190000 : 20190405));
 		CHECK(t->track == 3);
 		CHECK(t->durationMs >= 480);
 		CHECK(t->durationMs <= 620);
@@ -89,6 +90,38 @@ TEST_CASE("tags of every supported format")
 			CHECK(t->disc == 2);
 		}
 	}
+}
+
+TEST_CASE("a library of version 1.1.0 gets whole dates and keeps the rest")
+{
+	Fixture f;
+	test::fs::copy_file(test::fixture("full.flac"), f.music.path / "a.flac");
+	f.scan();
+	const Track before = f.db.tracks().at(0);
+	CHECK(before.tags.date == 20190405);
+	const int64_t list = f.db.createPlaylist("Mix");
+	f.db.setPlaylistTracks(list, {before.id});
+
+	// put the file back to how the old version wrote it
+	const std::string path = f.data.str("library.db");
+	sqlite3 *raw = nullptr;
+	REQUIRE(sqlite3_open(path.c_str(), &raw) == SQLITE_OK);
+	REQUIRE(sqlite3_exec(raw, "ALTER TABLE tracks RENAME COLUMN date TO year; UPDATE tracks SET year = 2019, added = 12345; PRAGMA user_version = 1;", nullptr, nullptr, nullptr) == SQLITE_OK);
+	sqlite3_close(raw);
+
+	Database db;
+	std::string error;
+	REQUIRE(db.open(path, &error));
+	CHECK(db.tracks().at(0).tags.date == 20190000); // known even without the disk
+	const ScanResult r = scanFolder(db, f.music.str(), false, {}, f.stop);
+	CHECK(r.read == 1);
+	CHECK(r.added == 0);
+	const Track after = db.tracks().at(0);
+	CHECK(after.id == before.id);
+	CHECK(after.added == 12345);
+	CHECK(after.tags.date == 20190405);
+	CHECK(db.playlists().at(0).tracks == std::vector<int64_t>{before.id});
+	CHECK(scanFolder(db, f.music.str(), false, {}, f.stop).read == 0);
 }
 
 TEST_CASE("ReplayGain, pictures and damaged files")
@@ -181,14 +214,14 @@ TEST_CASE("albums")
 TEST_CASE("sorting and search")
 {
 	std::vector<Track> list = {song("a", "Žluté světlo", "Kabinet 9", "Noční směna"), song("b", "Chata", "B", "X"), song("c", "Hora", "C", "X"), song("d", "Ivan", "A", "X")};
-	list[0].tags.year = 2019;
-	list[1].tags.year = 2021;
+	list[0].tags.date = 20210305;
+	list[1].tags.date = 20210310;
+	list[2].tags.date = 20210000;
 	const Library l = make(list);
 	CHECK(titles(l, l.songs()) == Names{"Hora", "Chata", "Ivan", "Žluté světlo"});
 	auto ids = l.songs();
-	l.sort(ids, {SortBy::Year, true});
-	CHECK(titles(l, ids)[0] == "Chata");
-	CHECK(titles(l, ids)[1] == "Žluté světlo");
+	l.sort(ids, {SortBy::Released, true});
+	CHECK(titles(l, ids) == Names{"Chata", "Žluté světlo", "Hora", "Ivan"});
 	l.sort(ids, {SortBy::Artist, false});
 	CHECK(titles(l, ids)[0] == "Ivan");
 	CHECK(titles(l, l.filter(l.songs(), "zlute")) == Names{"Žluté světlo"});

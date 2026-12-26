@@ -183,7 +183,7 @@ namespace mp
 			a.tracks.push_back(id);
 			a.durationMs += t.tags.durationMs;
 			a.added = std::max(a.added, t.added);
-			a.year = std::max(a.year, t.tags.year);
+			a.date = std::max(a.date, t.tags.date);
 			a.discs = std::max(a.discs, t.tags.disc);
 		}
 
@@ -259,7 +259,7 @@ namespace mp
 			std::sort(a.albums.begin(), a.albums.end(), [&](const std::string &x, const std::string &y)
 			{
 				const Album &ax = m_albums[m_albumIndex[x]], &ay = m_albums[m_albumIndex[y]];
-				return ax.year != ay.year ? ax.year > ay.year : ax.titleKey < ay.titleKey;
+				return ax.date != ay.date ? ax.date > ay.date : ax.titleKey < ay.titleKey;
 			});
 			for (const std::string &album : a.albums)
 			{
@@ -326,7 +326,7 @@ namespace mp
 				case SortBy::Title: return compare(a.titleKey, b.titleKey);
 				case SortBy::Artist: return compare(a.artistKey, b.artistKey);
 				case SortBy::Album: return compare(a.albumKey, b.albumKey);
-				case SortBy::Year: return compare(a.tags.year, b.tags.year);
+				case SortBy::Released: return compare(a.tags.date, b.tags.date);
 				case SortBy::Added: return compare(a.added, b.added);
 				case SortBy::Length: return compare(a.tags.durationMs, b.tags.durationMs);
 				case SortBy::FileName: return compare(a.fileKey, b.fileKey);
@@ -336,7 +336,7 @@ namespace mp
 		// ties read naturally in both directions: albums of one artist together, songs in album order
 		auto rest = [&](const Track &a, const Track &b) -> int
 		{
-			if (s.by == SortBy::Artist || s.by == SortBy::Year || s.by == SortBy::Album)
+			if (s.by == SortBy::Artist || s.by == SortBy::Released || s.by == SortBy::Album)
 			{
 				if (const int c = compare(a.albumKey, b.albumKey))
 				{
@@ -409,7 +409,7 @@ namespace mp
 			switch (s.by)
 			{
 				case SortBy::Artist: c = compare(a->artistKey, b->artistKey); break;
-				case SortBy::Year: c = compare(a->year, b->year); break;
+				case SortBy::Released: c = compare(a->date, b->date); break;
 				case SortBy::Added: c = compare(a->added, b->added); break;
 				case SortBy::Length: c = compare(a->durationMs, b->durationMs); break;
 				default: c = compare(a->titleKey, b->titleKey); break;

@@ -84,7 +84,7 @@ namespace mp::screens
 		{
 			own.push_back(app.library.album(id));
 		}
-		const Sorting fallback{SortBy::Year, true};
+		const Sorting fallback{SortBy::Released, true};
 		std::vector<int64_t> ids = a->tracks;
 		app.library.sort(ids, app.settings.sorting("artist", fallback));
 		const std::vector<Row> rows = rowsOf(ids);
@@ -103,7 +103,7 @@ namespace mp::screens
 			}
 			const float y = h.y + 152 + grid;
 			ui.g.textIn(FontWeight::SemiBold, 18, {h.x + 24, y + 8, h.w - 48, 30}, "Songs", ui.t.text);
-			sortButton(app, ui, {h.x + 24, y + 6, h.w - 48, 34}, "artist", fallback, {{SortBy::Title, "Title"}, {SortBy::Album, "Album"}, {SortBy::Year, "Year"},
+			sortButton(app, ui, {h.x + 24, y + 6, h.w - 48, 34}, "artist", fallback, {{SortBy::Title, "Title"}, {SortBy::Album, "Album"}, {SortBy::Released, "Release date"},
 				{SortBy::Added, "Date added"}, {SortBy::Length, "Length"}});
 		};
 		songTable(app, ui, r, t);

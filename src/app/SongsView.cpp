@@ -64,7 +64,7 @@ namespace mp::screens
 			const Rect in{h.x + 24, h.y + banner, h.w - 48, h.h - banner};
 			listHeader(app, ui, in, app.search.empty() ? "All songs" : "Songs", formatCount(int64_t(rows.size()), "song", "songs") + (rows.empty() ? "" : " · " + formatLength(length)), ids);
 			sortButton(app, ui, {in.x, in.y + 94, in.w, 36}, "songs", {}, {{SortBy::Title, "Title"}, {SortBy::Artist, "Artist"}, {SortBy::Album, "Album"},
-				{SortBy::Year, "Year"}, {SortBy::Added, "Date added"}, {SortBy::Length, "Length"}, {SortBy::FileName, "File name"}});
+				{SortBy::Released, "Release date"}, {SortBy::Added, "Date added"}, {SortBy::Length, "Length"}, {SortBy::FileName, "File name"}});
 		};
 		t.empty = "Nothing found for \"" + app.search + "\"";
 		songTable(app, ui, r, t);

@@ -11,7 +11,8 @@ namespace mp
 	struct Tags
 	{
 		std::string title, artist, album, albumArtist;
-		int track = 0, disc = 0, year = 0;
+		int track = 0, disc = 0;
+		int date = 0; // of release as 20170414, 20170400 without the day, 20170000 without the month
 		int64_t durationMs = 0;
 		std::string coverHash; // embedded picture, empty when there is none
 		std::optional<float> trackGain, albumGain; // ReplayGain in dB
@@ -39,7 +40,7 @@ namespace mp
 	{
 		std::string id, title, artist;
 		std::string titleKey, artistKey, search;
-		int year = 0;
+		int date = 0; // as in Tags
 		int64_t durationMs = 0, added = 0;
 		int64_t coverTrack = 0; // track whose picture stands for the album, 0 = none
 		int discs = 1;

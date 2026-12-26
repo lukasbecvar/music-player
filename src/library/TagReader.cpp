@@ -133,7 +133,15 @@ namespace mp
 		t.albumArtist = repairTag(albumArtist, cp1250);
 		t.track = parseNumber(raw({"track", "tracknumber"}));
 		t.disc = parseNumber(raw({"disc", "discnumber"}));
-		t.year = parseYear(raw({"date", "year", "originaldate", "TDOR", "TYER"}));
+		for (const char *name : {"date", "year", "originaldate", "TDOR", "TYER", "TDAT", "TDRL"})
+		{
+			// the first tag decides the year, the others may only add the month and day it lacks
+			const int date = parseDate(raw({name}));
+			if (!t.date || (t.date % 100 == 0 && date / 10000 == t.date / 10000 && date > t.date))
+			{
+				t.date = date;
+			}
+		}
 		if (stream->duration != AV_NOPTS_VALUE && stream->duration > 0)
 		{
 			t.durationMs = av_rescale_q(stream->duration, stream->time_base, AVRational{1, 1000});

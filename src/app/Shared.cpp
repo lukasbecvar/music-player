@@ -102,8 +102,8 @@ namespace mp::screens
 				i.checked = by == s.by;
 				i.action = [&app, view, by, s]
 				{
-					// dates, years and lengths are mostly wanted from the top
-					const bool down = by == s.by ? s.descending : by == SortBy::Added || by == SortBy::Year;
+					// dates are mostly wanted from the top
+					const bool down = by == s.by ? s.descending : by == SortBy::Added || by == SortBy::Released;
 					app.settings.setSorting(view, {by, down});
 				};
 				m.push_back(std::move(i));
@@ -183,7 +183,7 @@ namespace mp::screens
 			float y = card.y + w + 10;
 			g.textIn(FontWeight::SemiBold, 14, {card.x, y, w, g.lineHeight(14)}, a.title, current ? t.accent : t.text);
 			y += g.lineHeight(14) + 2;
-			g.textIn(FontWeight::Regular, 13, {card.x, y, w, g.lineHeight(13)}, (a.year ? std::to_string(a.year) + " · " : "") + a.artist, t.textDim);
+			g.textIn(FontWeight::Regular, 13, {card.x, y, w, g.lineHeight(13)}, (a.date ? std::to_string(a.date / 10000) + " · " : "") + a.artist, t.textDim);
 			bool clickedPlay = false;
 			if (hv > 0.05f)
 			{

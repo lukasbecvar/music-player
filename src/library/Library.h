@@ -12,7 +12,7 @@ namespace mp
 		Title,
 		Artist,
 		Album,
-		Year,
+		Released,
 		Added,
 		Length,
 		FileName
