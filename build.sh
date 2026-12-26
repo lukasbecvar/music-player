@@ -8,11 +8,13 @@
 #   ./build.sh rpm        dist/music-player-<ver>-1.<arch>.rpm       (Fedora / openSUSE / RHEL)
 #                         <arch> is the one of this machine: x86_64/amd64 or aarch64/arm64
 #   ./build.sh windows    dist/MusicPlayer-<ver>-windows-x64.exe     (static; uses the "windows" image)
+#   ./build.sh android    dist/MusicPlayer-<ver>-android-arm64.apk   (uses the "android" image; ABI=x86_64 for the emulator)
 #   ./build.sh release    tests + all of the above + SHA256SUMS       (what the GitHub release runs)
-#   ./build.sh image      (re)build the local compiler image (Linux only; "image windows" for the other)
+#   ./build.sh image      (re)build the local compiler image (Linux only; "image windows" and "image android" for the others)
 #
 # Environment:
 #   JOBS=2 CPUS=1.5 MEM=4g   resource limits (defaults keep the machine usable)
+#   ANDROID_KEYSTORE=file    signing key with ANDROID_KEYSTORE_PASSWORD and ANDROID_KEY_ALIAS; without it a local key is made
 #   VERSION=1.2.0            version for the app and packages (default: CMakeLists.txt)
 set -eu
 cd "$(dirname "$0")"
@@ -101,6 +103,40 @@ if [ "${1:-}" = "--inside" ]; then
         build_dir build/windows music-player
         x86_64-w64-mingw32-strip --strip-unneeded -o "dist/MusicPlayer-$VERSION-windows-x64.exe" build/windows/music-player.exe
         ;;
+    android)
+        abi=${ABI:-arm64-v8a}
+        cmake -S . -B "build/android-$abi" -G Ninja -Wno-dev -DCMAKE_BUILD_TYPE=Release -DMP_VERSION="$VERSION" -DMP_BUILD_TESTS=OFF \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake" -DANDROID_ABI="$abi" -DANDROID_PLATFORM=android-29 -DANDROID_STL=c++_static >/dev/null
+        build_dir "build/android-$abi" music-player
+        p=build/apk; rm -rf "$p"; mkdir -p "$p/java/app/musicplayer" "$p/classes" "$p/lib/$abi"
+        sdk="$ANDROID_SDK_ROOT/platforms/android-35/android.jar"
+        tools="$ANDROID_SDK_ROOT/build-tools/35.0.1"
+        # version 1.2.3 -> 10203, a new one has to be higher
+        code=$(echo "$VERSION" | awk -F. '{ printf "%d", $1 * 10000 + $2 * 100 + $3 }')
+        sed -e "s/@VERSION@/$VERSION/" -e "s/@VERSION_CODE@/$code/" packaging/android/AndroidManifest.xml > "$p/AndroidManifest.xml"
+        "$tools/aapt2" compile --dir packaging/android/res -o "$p/res.zip"
+        "$tools/aapt2" link -o "$p/base.apk" -I "$sdk" --manifest "$p/AndroidManifest.xml" "$p/res.zip" --min-sdk-version 29 --target-sdk-version 35
+        cp -r /opt/deps/src/sdl/android-project/app/src/main/java/org "$p/java/"
+        cp packaging/android/*.java "$p/java/app/musicplayer/"
+        find "$p/java" -name '*.java' > "$p/sources"
+        nice -n 19 javac -nowarn -Xlint:none -source 11 -target 11 -encoding UTF-8 -classpath "$sdk" -d "$p/classes" "@$p/sources" 2> "$p/javac.log" || { cat "$p/javac.log"; exit 1; }
+        find "$p/classes" -name '*.class' > "$p/classlist"
+        nice -n 19 "$tools/d8" --release --min-api 29 --lib "$sdk" --output "$p" "@$p/classlist"
+        "$ANDROID_NDK_ROOT"/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip --strip-unneeded -o "$p/lib/$abi/libmain.so" "build/android-$abi/libmain.so"
+        (cd "$p" && cp base.apk unsigned.apk && zip -q unsigned.apk classes.dex && zip -q -r unsigned.apk lib)
+        "$tools/zipalign" -f 4 "$p/unsigned.apk" "$p/aligned.apk"
+        key=${ANDROID_KEYSTORE:-}
+        if [ -z "$key" ]; then
+            # an update installs only over an app signed with the same key, so this one is kept outside of build/
+            key=packaging/android/local.jks
+            ANDROID_KEYSTORE_PASSWORD=music-player ANDROID_KEY_ALIAS=musicplayer
+            [ -f "$key" ] || keytool -genkeypair -keystore "$key" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" -keyalg RSA -keysize 3072 -validity 10950 -dname "CN=Music Player local build" 2>/dev/null
+            mp_warn "signed with the local key $key, not for publishing"
+        fi
+        export ANDROID_KEYSTORE_PASSWORD
+        out="dist/MusicPlayer-$VERSION-android-$(echo "$abi" | sed 's/-v8a//').apk"
+        "$tools/apksigner" sign --ks "$key" --ks-pass env:ANDROID_KEYSTORE_PASSWORD --ks-key-alias "$ANDROID_KEY_ALIAS" --v4-signing-enabled false --out "$out" "$p/aligned.apk"
+        ;;
     checksums)
         (cd dist && rm -f SHA256SUMS && sha256sum -- * > SHA256SUMS)
         ;;
@@ -115,8 +151,8 @@ if [ "${1:-}" = "--inside" ]; then
 fi
 
 # on the host
-# local targets use the "linux" image, windows has its own
-image() {   # $1 = linux | windows
+# local targets use the "linux" image, windows and android have their own
+image() {   # $1 = linux | windows | android
     mp_step "compiler image $IMAGE:$1 (JOBS=$JOBS)"
     mp_stream "docker build $IMAGE:$1" nice -n 15 docker build --target "$1" --build-arg JOBS="$JOBS" -t "$IMAGE:$1" .
     mp_ok "compiler image $IMAGE:$1"
@@ -132,7 +168,8 @@ run() { # $1 = image flavour, rest = targets
     [ "$cpus" = "${CPUS:-1.5}" ] || mp_warn "CPUS=${CPUS:-1.5} is more than this machine has; using $cpus"
     mp_info "${MP_DIM}limits: JOBS=$JOBS CPUS=$cpus MEM=${MEM:-4g} · image $IMAGE:$flavour${MP_RESET}"
     mp_stream "build $*" docker run --rm --init --cpu-shares=128 --cpus="$cpus" --memory="${MEM:-4g}" -u "$(id -u):$(id -g)" \
-        -e HOME=/tmp -e JOBS="$JOBS" -e VERSION="$VERSION" -e MP_MARKERS=1 \
+        -e HOME=/tmp -e JOBS="$JOBS" -e VERSION="$VERSION" -e MP_MARKERS=1 -e ABI="${ABI:-arm64-v8a}" \
+        -e ANDROID_KEYSTORE -e ANDROID_KEYSTORE_PASSWORD -e ANDROID_KEY_ALIAS \
         -v "$PWD":/src -w /src "$IMAGE:$flavour" ./build.sh --inside "$@"
 }
 summary() { # $1 = exit status; runs on exit for build targets
@@ -155,7 +192,7 @@ summary() { # $1 = exit status; runs on exit for build targets
 
 target=${1:-native}
 case "$target" in
-image | native | test | appimage | deb | rpm | windows | release)
+image | native | test | appimage | deb | rpm | windows | android | release)
     stamp=$(mktemp)
     trap 'rc=$?; summary "$rc"; exit "$rc"' EXIT
     ;;
@@ -165,14 +202,16 @@ image) image "${2:-linux}" ;;
 native) run linux native ;;
 test | appimage | deb | rpm) run linux "$target" ;;
 windows) run windows windows ;;
+android) run android android ;;
 release)
     rm -rf dist
     # one step per line: under "set -e" a failing step ends the script with its status (an && chain would not)
     run linux test native appimage deb rpm
     run windows windows
+    run android android
     run linux checksums
     ls -lh dist/
     ;;
--h | --help | help) sed -n '2,19p' "$0" ;;
-*) sed -n '2,19p' "$0"; mp_error "unknown target $target"; exit 2 ;;
+-h | --help | help) sed -n '2,21p' "$0" ;;
+*) sed -n '2,21p' "$0"; mp_error "unknown target $target"; exit 2 ;;
 esac

@@ -1,6 +1,8 @@
 #include "platform/MediaControls.h"
 
-#ifdef __linux__
+#ifdef __ANDROID__
+// see Android.cpp
+#elif defined(__linux__)
 #include "core/Log.h"
 #include "core/Tasks.h"
 #include "core/Util.h"

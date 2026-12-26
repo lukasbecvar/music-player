@@ -21,10 +21,26 @@ namespace mp::screens
 
 	void sidebar(App &app, Ui &ui, const Rect &r);
 	void topBar(App &app, Ui &ui, const Rect &r);
+	void searchField(App &app, Ui &ui, const Rect &field);
 	void windowButtons(App &app, Ui &ui, const Rect &r); // r: the title strip they stand at the end of
 	void playerBar(App &app, Ui &ui, const Rect &r);
 
+	// phones (Phone.cpp)
+	void phoneTop(App &app, Ui &ui, const Rect &r);
+	void phoneTabs(App &app, Ui &ui, const Rect &r);
+	void miniPlayer(App &app, Ui &ui, const Rect &r);
+	void nowPlaying(App &app, Ui &ui, const Rect &r);
+	void playlists(App &app, Ui &ui, const Rect &r);
+	std::string placeName(const App &app); // the music folder in words
+
 	// shared pieces
+	// slim line with a handle, for time and volume; value follows the pointer while held and once more on release
+	struct Slide
+	{
+		bool held = false, released = false;
+		float value = 0;
+	};
+	Slide slide(Ui &ui, Ui::Id id, const Rect &r, float value, bool enabled);
 	struct SongTable
 	{
 		std::string key; // scroll position and selection

@@ -25,6 +25,9 @@ namespace mp
 				for (const char *path : {
 #ifdef _WIN32
 						"C:/Windows/Fonts/segoeui.ttf", "C:/Windows/Fonts/YuGothM.ttc", "C:/Windows/Fonts/msyh.ttc", "C:/Windows/Fonts/malgun.ttf", "C:/Windows/Fonts/seguisym.ttf",
+#elif defined(__ANDROID__)
+						"/system/fonts/Roboto-Regular.ttf", "/system/fonts/NotoSansCJK-Regular.ttc", "/system/fonts/NotoSansHebrew-Regular.ttf", "/system/fonts/NotoSansThai-Regular.ttf",
+						"/system/fonts/NotoSansSymbols-Regular-Subsetted.ttf",
 #else
 						"/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf", "/usr/share/fonts/TTF/DejaVuSans.ttf",
 						"/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf", "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
@@ -59,10 +62,17 @@ namespace mp
 
 	Font::~Font()
 	{
+		dropTextures();
+	}
+
+	void Font::dropTextures()
+	{
+		m_glyphs.clear();
 		for (auto &p : m_pages)
 		{
 			SDL_DestroyTexture(p.tex);
 		}
+		m_pages.clear();
 	}
 
 	float Font::ascent(int px) const

@@ -1,6 +1,7 @@
 #include "app/Screens.h"
 #include "core/Util.h"
 #include "library/Text.h"
+#include <algorithm>
 
 namespace mp::screens
 {
@@ -31,26 +32,31 @@ namespace mp::screens
 				}
 			}
 		}
-		const float art = r.w > 700 ? 220.f : 160.f;
-		t.headerH = art + 40;
+		const float art = r.w > 700 ? 220.f : ui.phone ? std::min(220.f, r.w - 120) : 160.f;
+		t.headerH = art + (ui.phone ? 176 : 40);
 		t.header = [&](const Rect &h)
 		{
 			Gfx &g = ui.g;
-			const Rect c{h.x + 24, h.y + 16, art, art};
+			const Rect c{ui.phone ? h.cx() - art / 2 : h.x + 24, h.y + (ui.phone ? 6 : 16), art, art};
 			cover(app, ui, c, app.library.track(a->coverTrack), ui.t.bg, 10, "albums");
-			const float x = c.right() + 28, w = h.right() - 24 - x;
-			float y = c.y + 10;
-			g.textIn(FontWeight::SemiBold, 12, {x, y, w, 20}, "ALBUM", ui.t.textDim);
-			y += 24;
+			// beside the cover, on a phone below it
+			const float x = ui.phone ? h.x + ui.pad() : c.right() + 28, w = h.right() - ui.pad() - x;
+			float y = ui.phone ? c.bottom() + 12 : c.y + 10;
+			if (!ui.phone)
+			{
+				g.textIn(FontWeight::SemiBold, 12, {x, y, w, 20}, "ALBUM", ui.t.textDim);
+				y += 24;
+			}
+			const float size = ui.phone ? 22.f : 28.f;
 			// long names take two lines
-			std::vector<std::string> lines = g.wrap(FontWeight::SemiBold, 28, a->title, w);
-			if (lines.size() > 2 || (lines.size() == 2 && art < 200))
+			std::vector<std::string> lines = g.wrap(FontWeight::SemiBold, size, a->title, w);
+			if (lines.size() > 2 || (lines.size() == 2 && (art < 200 || ui.phone)))
 			{
 				lines = {a->title};
 			}
 			for (const std::string &l : lines)
 			{
-				g.textIn(FontWeight::SemiBold, 28, {x, y, w, 38}, l, ui.t.text);
+				g.textIn(FontWeight::SemiBold, size, {x, y, w, 38}, l, ui.t.text);
 				y += 38;
 			}
 			const Artist *artist = app.library.artist(Library::artistId(a->artist));
@@ -64,7 +70,7 @@ namespace mp::screens
 			{
 				ui.setCursor(SDL_SYSTEM_CURSOR_POINTER);
 			}
-			const float by = c.bottom() - 26;
+			const float by = ui.phone ? h.bottom() - 40 : c.bottom() - 26;
 			const Track *now = app.player->current();
 			const bool playing = now && now->albumId == a->id && app.player->playing();
 			if (roundButton(ui, ui.id("play-album"), x + 24, by, 24, playing ? "pause" : "play", playing ? "Pause" : "Play"))

@@ -28,6 +28,7 @@ namespace mp::screens
 				++k;
 			}
 		}
+		const float pad = ui.pad();
 		SongTable t;
 		t.key = app.view().key();
 		t.rows = &rows;
@@ -39,7 +40,7 @@ namespace mp::screens
 			{
 				info += " · " + formatLength(length) + (missing ? " · " + std::to_string(missing) + " missing" : "");
 			}
-			const Rect in{h.x + 24, h.y, h.w - 48, h.h};
+			const Rect in{h.x + pad, h.y, h.w - 2 * pad, h.h};
 			listHeader(app, ui, in, p->name, info, p->tracks);
 			if (roundButton(ui, ui.id("more-playlist"), in.x + (p->tracks.empty() ? 20.f : 126.f), in.y + 112, 20, "more", "More", false))
 			{
@@ -69,7 +70,7 @@ namespace mp::screens
 				app.setPlaylistTracks(p->id, std::move(order));
 			};
 		}
-		t.empty = p->tracks.empty() ? "Right-click songs or albums to add them, or drag them onto the playlist." : "Nothing found for \"" + app.search + "\"";
+		t.empty = p->tracks.empty() ? ui.touch ? "Hold a song or an album to add it here." : "Right-click songs or albums to add them, or drag them onto the playlist." : "Nothing found for \"" + app.search + "\"";
 		songTable(app, ui, r, t);
 	}
 }

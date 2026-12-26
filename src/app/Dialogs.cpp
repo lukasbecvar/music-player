@@ -20,7 +20,7 @@ namespace mp
 		const float rowH = 44, w = std::min(440.f, ui.width - 40);
 		const float listH = std::min(float(m_playlists.size()) * rowH, std::max(rowH, ui.height - 300));
 		const float h = list ? 140 + rowH + listH : 196;
-		const Rect r{(ui.width - w) / 2, std::max(20.f, (ui.height - h) * 0.42f), w, h};
+		const Rect r{(ui.width - w) / 2, std::max(20.f, (ui.height - h) * (ui.touch && !list ? 0.22f : 0.42f)), w, h};
 		g.shadow(r, 12, 24, Color::rgb(0x000000, 0x90));
 		g.fillRect(r, t.surface, 12);
 		g.strokeRect(r, t.border, 12);

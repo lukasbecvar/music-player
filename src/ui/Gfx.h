@@ -53,6 +53,7 @@ namespace mp
 			Gfx(const Gfx &) = delete;
 			Gfx &operator=(const Gfx &) = delete;
 			[[nodiscard]] bool init(SDL_Renderer *renderer);
+			void dropTextures(); // after the graphics card lost them, all are made anew when needed
 			void setScale(float s);
 			float scale() const { return m_scale; }
 			SDL_Renderer *renderer() const { return m_r; }

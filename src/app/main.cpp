@@ -2,6 +2,9 @@
 #include "core/Log.h"
 #include "core/Tasks.h"
 #include "core/Util.h"
+#ifdef __ANDROID__
+#include "platform/Android.h"
+#endif
 #include "ui/Gfx.h"
 #include "ui/Ui.h"
 #include <SDL3/SDL.h>
@@ -25,6 +28,7 @@ namespace
 						"  --data-dir DIR      keep library, settings and covers in DIR\n"
 						"  --music DIR         use this music folder\n"
 						"  --size WxH          window size\n"
+						"  --phone             layout and touch control of a phone, for trying it out\n"
 						"  --automate FILE     run the steps in FILE, for tests (see README)\n"
 						"  --version           print the version\n"
 						"  MP_DEBUG=1          verbose log\n";
@@ -34,6 +38,11 @@ namespace
 		std::string dataDir, music, automate;
 		int width = 0, height = 0;
 		bool help = false, version = false;
+#ifdef __ANDROID__
+		bool touch = true;
+#else
+		bool touch = false;
+#endif
 	};
 
 	Options parseArgs(int argc, char **argv)
@@ -67,6 +76,10 @@ namespace
 					o.height = std::atoi(wh[1].c_str());
 				}
 			}
+			else if (a == "--phone")
+			{
+				o.touch = true;
+			}
 			else if (a == "--version")
 			{
 				o.version = true;
@@ -98,7 +111,11 @@ namespace
 		}
 		else
 		{
-#ifdef _WIN32
+#ifdef __ANDROID__
+			const char *data = SDL_GetAndroidInternalStoragePath(), *cache = SDL_GetAndroidCachePath();
+			d.data = d.config = data ? data : ".";
+			d.cache = cache ? cache : d.data;
+#elif defined(_WIN32)
 			const std::string roaming = replaceAll(env("APPDATA"), "\\", "/"), local = replaceAll(env("LOCALAPPDATA"), "\\", "/");
 			d.data = d.config = joinPath(roaming.empty() ? "." : roaming, "music-player");
 			d.cache = joinPath(joinPath(local.empty() ? roaming : local, "music-player"), "cache");
@@ -346,6 +363,12 @@ namespace
 		SDL_SetAppMetadata(kAppName, MP_VERSION, "music-player");
 		SDL_SetHint(SDL_HINT_VIDEO_WAYLAND_PREFER_LIBDECOR, "0");
 		SDL_SetHint(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "1");
+#ifdef __ANDROID__
+		SDL_SetHint(SDL_HINT_ANDROID_BLOCK_ON_PAUSE, "0"); // the player runs on without a window, PlaybackService keeps the process
+		SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
+		SDL_SetHint(SDL_HINT_ANDROID_LOW_LATENCY_AUDIO, "0"); // larger steps save the battery
+		SDL_SetHint(SDL_HINT_RENDER_DRIVER, "opengles2");
+#endif
 		if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS))
 		{
 			std::fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
@@ -364,7 +387,7 @@ namespace
 			early.musicDir = pathToUtf8(std::filesystem::absolute(u8path(opt.music), ec));
 			early.save();
 		}
-		SDL_Window *window = SDL_CreateWindow(kAppName, opt.width ? opt.width : early.windowW, opt.height ? opt.height : early.windowH, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN | SDL_WINDOW_BORDERLESS);
+		SDL_Window *window = SDL_CreateWindow(kAppName, opt.width ? opt.width : early.windowW, opt.height ? opt.height : early.windowH, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN | (opt.touch ? 0 : SDL_WINDOW_BORDERLESS));
 		if (!window)
 		{
 			log::error("app", std::string("cannot create window: ") + SDL_GetError());
@@ -375,7 +398,10 @@ namespace
 			SDL_SetWindowIcon(window, icon);
 			SDL_DestroySurface(icon);
 		}
-		SDL_SetWindowMinimumSize(window, 720, 480);
+		if (!opt.touch)
+		{
+			SDL_SetWindowMinimumSize(window, 720, 480);
+		}
 		SDL_Renderer *renderer = SDL_CreateRenderer(window, nullptr);
 		if (!renderer)
 		{
@@ -393,6 +419,10 @@ namespace
 				return 1;
 			}
 			Ui ui(gfx);
+			ui.touch = opt.touch;
+#ifdef __ANDROID__
+			ui.onLongPress = [] { android::haptic(); };
+#endif
 			Automation robot;
 			if (!opt.automate.empty() && !robot.load(opt.automate))
 			{
@@ -406,6 +436,7 @@ namespace
 				SDL_PushEvent(&e);
 			});
 			App app(window, renderer, dirs.data, dirs.config, dirs.cache);
+			app.touch = opt.touch;
 			std::string error;
 			if (!app.init(&error))
 			{
@@ -414,7 +445,10 @@ namespace
 				return 1;
 			}
 			HitContext hit{&app};
-			SDL_SetWindowHitTest(window, hitTest, &hit);
+			if (!opt.touch)
+			{
+				SDL_SetWindowHitTest(window, hitTest, &hit);
+			}
 			if (early.windowMaximized && !opt.width)
 			{
 				SDL_MaximizeWindow(window);
@@ -422,9 +456,11 @@ namespace
 			SDL_ShowWindow(window);
 
 			std::map<SDL_SystemCursor, SDL_Cursor *> cursors;
-			bool dirty = true, textInput = false;
+			bool dirty = true, textInput = false, backPressed = false;
 			Uint64 last = SDL_GetTicksNS();
 			Input in;
+			in.touch = opt.touch;
+			SDL_Point origin{}; // the part of a phone screen without system bars starts here
 			while (!app.quitting())
 			{
 				SDL_Event e;
@@ -438,7 +474,7 @@ namespace
 				}
 				else if (!visible)
 				{
-					due = 60;
+					due = app.player->playing() ? 20 : 60;
 				}
 				const int waitMs = int(std::clamp(due * 1000 - double(sinceMs), due > 0 ? 1.0 : vsync ? 0.0 : std::max(0.0, 16.0 - double(sinceMs)), 60000.0));
 				if (SDL_WaitEventTimeout(&e, waitMs))
@@ -452,10 +488,10 @@ namespace
 							case SDL_EVENT_QUIT:
 							case SDL_EVENT_WINDOW_CLOSE_REQUESTED: app.requestQuit(); break;
 							case SDL_EVENT_MOUSE_MOTION:
-								in.mx = e.motion.x * k;
-								in.my = e.motion.y * k;
+								in.mx = e.motion.x * k - float(origin.x);
+								in.my = e.motion.y * k - float(origin.y);
 								in.moved = true;
-								in.touch = e.motion.which == SDL_TOUCH_MOUSEID;
+								in.touch = opt.touch || e.motion.which == SDL_TOUCH_MOUSEID;
 								break;
 							case SDL_EVENT_WINDOW_MOUSE_LEAVE:
 								if (!in.down[0] && !in.down[1] && !in.down[2])
@@ -466,9 +502,9 @@ namespace
 							case SDL_EVENT_MOUSE_BUTTON_DOWN:
 							case SDL_EVENT_MOUSE_BUTTON_UP:
 							{
-								in.mx = e.button.x * k;
-								in.my = e.button.y * k;
-								in.touch = e.button.which == SDL_TOUCH_MOUSEID;
+								in.mx = e.button.x * k - float(origin.x);
+								in.my = e.button.y * k - float(origin.y);
+								in.touch = opt.touch || e.button.which == SDL_TOUCH_MOUSEID;
 								if (e.button.button == SDL_BUTTON_X1 || e.button.button == SDL_BUTTON_X2)
 								{
 									if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN)
@@ -489,6 +525,11 @@ namespace
 								break;
 							case SDL_EVENT_TEXT_INPUT: in.text += e.text.text; break;
 							case SDL_EVENT_KEY_DOWN:
+								if (e.key.key == SDLK_AC_BACK)
+								{
+									backPressed = true;
+									break;
+								}
 								// holding Space must not flicker between play and pause
 								if (!e.key.repeat || e.key.key != SDLK_SPACE)
 								{
@@ -496,13 +537,31 @@ namespace
 								}
 								break;
 							case SDL_EVENT_AUDIO_DEVICE_ADDED: app.player->deviceAdded(); break;
+							case SDL_EVENT_DID_ENTER_BACKGROUND: app.background(); break;
+							case SDL_EVENT_DID_ENTER_FOREGROUND: app.foreground(); break;
+							case SDL_EVENT_RENDER_TARGETS_RESET:
+							case SDL_EVENT_RENDER_DEVICE_RESET:
+								gfx.dropTextures();
+								app.covers.dropTextures();
+								break;
 							default: break;
 						}
 					} while (SDL_PollEvent(&e));
 				}
 				MainQueue::drain();
+				if (backPressed)
+				{
+					backPressed = false;
+					if (!app.backPressed(ui))
+					{
+#ifdef __ANDROID__
+						android::toBackground();
+#endif
+					}
+				}
 				if (!visible && !robot.on())
 				{
+					app.tick();
 					last = SDL_GetTicksNS();
 					in.pressed[0] = in.pressed[1] = in.pressed[2] = in.released[0] = in.released[1] = in.released[2] = false;
 					in.keys.clear();
@@ -527,9 +586,31 @@ namespace
 				SDL_GetCurrentRenderOutputSize(renderer, &pw, &ph);
 				const float scale = std::max(0.1f, SDL_GetWindowDisplayScale(window));
 				gfx.setScale(scale);
-				ui.begin(in, float(pw) / scale, float(ph) / scale, dt);
+				SDL_Rect inner{0, 0, pw, ph}; // in pixels
+				if (opt.touch)
+				{
+					SDL_GetWindowSafeArea(window, &inner); // window units are pixels on Android
+				}
+				// whole units, so that text stays sharp
+				origin = {int(std::ceil(float(inner.x) / scale)), int(std::ceil(float(inner.y) / scale))};
+				const SDL_Rect area{origin.x, origin.y, int(float(inner.x + inner.w) / scale) - origin.x, int(float(inner.y + inner.h) / scale) - origin.y};
+				if (opt.touch)
+				{
+					SDL_SetRenderViewport(renderer, &area);
+				}
+				ui.begin(in, opt.touch ? float(area.w) : float(pw) / scale, opt.touch ? float(area.h) : float(ph) / scale, dt);
 				app.frame(ui);
 				ui.end();
+				if (opt.touch)
+				{
+					// behind the system bars
+					SDL_SetRenderViewport(renderer, nullptr);
+					const float w = float(pw) / scale, h = float(ph) / scale, right = float(area.x + area.w), bottom = float(area.y + area.h);
+					gfx.fillRect({0, 0, w, float(area.y)}, app.chrome.top);
+					gfx.fillRect({0, float(area.y), float(area.x), h}, app.chrome.top);
+					gfx.fillRect({right, float(area.y), w - right, h}, app.chrome.top);
+					gfx.fillRect({0, bottom, w, h - bottom}, app.chrome.bottom);
+				}
 				app.chrome.scrollbars = ui.scrollbars();
 				if (!robot.shot.empty())
 				{
@@ -548,6 +629,10 @@ namespace
 					log::warn("perf", "slow frame: " + std::to_string(int(workMs)) + " ms");
 				}
 				SDL_RenderPresent(renderer);
+				if (opt.touch && in.released[0])
+				{
+					in.mx = in.my = -1e6f; // no finger, nothing to hover
+				}
 				for (int b = 0; b < 3; ++b)
 				{
 					// the frame after a click shows its result
@@ -559,6 +644,11 @@ namespace
 				in.text.clear();
 				in.keys.clear();
 				in.moved = false;
+				if (textInput && opt.touch && !robot.on() && !SDL_TextInputActive(window))
+				{
+					ui.blur(); // the keyboard was closed
+					dirty = true;
+				}
 
 				float mx = 0, my = 0;
 				SDL_GetMouseState(&mx, &my);

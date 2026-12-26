@@ -2,7 +2,7 @@ name: Compiler image
 description: Build a cached stage of the Music Player compiler image
 inputs:
   target:
-    description: "Dockerfile stage: linux or windows"
+    description: "Dockerfile stage: linux, windows or android"
     required: true
 runs:
   using: composite

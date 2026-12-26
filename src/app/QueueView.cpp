@@ -20,6 +20,7 @@ namespace mp::screens
 			rows.push_back({q.items()[i].track, q.items()[i].uid});
 			length += t && i > q.index() ? t->tags.durationMs : 0;
 		}
+		const float pad = ui.pad();
 		SongTable t;
 		t.key = "queue";
 		t.rows = &rows;
@@ -31,9 +32,9 @@ namespace mp::screens
 		t.headerH = 92;
 		t.header = [&](const Rect &h)
 		{
-			const Rect in{h.x + 24, h.y, h.w - 48, h.h};
+			const Rect in{h.x + pad, h.y, h.w - 2 * pad, h.h};
 			listHeader(app, ui, in, "Queue", rows.size() > 1 ? formatCount(int64_t(rows.size()) - 1, "song", "songs") + " to come · " + formatLength(length) : "Nothing follows", {});
-			if (rows.size() > 1 && ui.button(ui.id("clear"), {in.right() - 130, in.y + 26, 130, 36}, "Clear", "trash", ButtonStyle::Ghost))
+			if (rows.size() > 1 && ui.button(ui.id("clear"), ui.phone ? Rect{in.right() - 100, in.y + 12, 100, 40} : Rect{in.right() - 130, in.y + 26, 130, 36}, "Clear", "trash", ButtonStyle::Ghost))
 			{
 				app.player->clearUpcoming();
 			}

@@ -9,7 +9,7 @@ namespace mp::screens
 		{
 			if (app.folderMissing())
 			{
-				emptyState(ui, r, "alert", "The music folder is not available", app.settings.musicDir);
+				emptyState(ui, r, "alert", app.accessDenied() ? "The permission to read music is missing" : "The music folder is not available", app.accessDenied() ? "Allow \"Music and audio\" in the settings of the app." : placeName(app));
 			}
 			else if (app.scanner.running())
 			{
@@ -17,7 +17,7 @@ namespace mp::screens
 			}
 			else
 			{
-				emptyState(ui, r, "songs", "No music found", "There are no songs in " + app.settings.musicDir);
+				emptyState(ui, r, "songs", "No music found", "There are no songs in " + placeName(app));
 			}
 			const float y = r.y + std::max(90.f, r.h * 0.4f) + 84;
 			if (!app.scanner.running())
@@ -42,6 +42,7 @@ namespace mp::screens
 			length += app.library.track(row.track)->tags.durationMs;
 			ids.push_back(row.track);
 		}
+		const float pad = ui.pad();
 		SongTable t;
 		t.key = "songs";
 		t.rows = &rows;
@@ -52,16 +53,16 @@ namespace mp::screens
 		{
 			if (banner > 0)
 			{
-				const Rect b{h.x + 24, h.y + 8, h.w - 48, 48};
+				const Rect b{h.x + pad, h.y + 8, h.w - 2 * pad, 48};
 				ui.g.fillRect(b, ui.t.surface, 8);
 				ui.g.icon("alert", {b.x + 14, b.cy() - 9, 18, 18}, ui.t.warning);
-				ui.g.textIn(FontWeight::Regular, 14, {b.x + 44, b.y, b.w - 180, b.h}, "The music folder is not available. Is the disk connected?", ui.t.text);
+				ui.g.textIn(FontWeight::Regular, 14, {b.x + 44, b.y, b.w - 180, b.h}, ui.touch ? "The music folder is not available" : "The music folder is not available. Is the disk connected?", ui.t.text);
 				if (ui.button(ui.id("retry"), {b.right() - 120, b.y + 7, 110, 34}, "Try again", {}, ButtonStyle::Primary))
 				{
 					app.scan();
 				}
 			}
-			const Rect in{h.x + 24, h.y + banner, h.w - 48, h.h - banner};
+			const Rect in{h.x + pad, h.y + banner, h.w - 2 * pad, h.h - banner};
 			listHeader(app, ui, in, app.search.empty() ? "All songs" : "Songs", formatCount(int64_t(rows.size()), "song", "songs") + (rows.empty() ? "" : " · " + formatLength(length)), ids);
 			sortButton(app, ui, {in.x, in.y + 94, in.w, 36}, "songs", {}, {{SortBy::Title, "Title"}, {SortBy::Artist, "Artist"}, {SortBy::Album, "Album"},
 				{SortBy::Released, "Release date"}, {SortBy::Added, "Date added"}, {SortBy::Length, "Length"}, {SortBy::FileName, "File name"}});

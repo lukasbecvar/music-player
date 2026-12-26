@@ -30,7 +30,8 @@ namespace mp
 			Artist,
 			Playlist,
 			Queue,
-			Settings
+			Settings,
+			Playlists // phones, elsewhere they are in the sidebar
 		};
 		Kind kind = Kind::Songs;
 		std::string id; // album or artist
@@ -44,6 +45,7 @@ namespace mp
 	{
 		float titleH = 48;
 		std::vector<Rect> noDrag, scrollbars;
+		Color top{}, bottom{}; // behind the system bars of a phone
 	};
 
 	struct Row
@@ -88,12 +90,19 @@ namespace mp
 			[[nodiscard]] bool init(std::string *error);
 			void frame(Ui &ui);
 			void shutdown(); // saves the state
+			void background(); // the window is gone for now, the music goes on
+			void foreground();
+			void tick(); // once in a while when nothing is drawn
 
 			// navigation
 			const View &view() const { return m_view; }
 			void go(const View &v);
 			void back();
 			void forward();
+			void goTab(View::Kind kind); // main screen of a phone, starts a new way back
+			bool backPressed(Ui &ui); // back button or gesture, false when there is nothing left to close
+			void openNowPlaying();
+			void closeNowPlaying() { m_nowPlaying = false; }
 			bool canBack() const { return !m_back.empty(); }
 			bool canForward() const { return !m_forward.empty(); }
 
@@ -101,6 +110,8 @@ namespace mp
 			void setMusicDir(const std::string &dir);
 			void chooseMusicDir();
 			void scan(bool readAll = false);
+			void withMusicAccess(std::function<void()> then); // Android asks the user first
+			bool accessDenied() const { return m_accessDenied; }
 			bool folderMissing() const { return m_folderMissing; }
 
 			// playlists
@@ -133,6 +144,7 @@ namespace mp
 			bool quitting() const { return m_quit; }
 
 			SDL_Window *window;
+			bool touch = false; // set before init()
 			Settings settings;
 			Database db;
 			Library library;
@@ -155,6 +167,9 @@ namespace mp
 			int64_t coverCacheBytes = -1;
 
 		private:
+			void saveState();
+			void phoneFrame(Ui &ui);
+			void content(Ui &ui, const Rect &r);
 			void keys(Ui &ui);
 			void publish(); // state for the desktop's media controls
 			void toasts(Ui &ui, float bottom);
@@ -165,8 +180,8 @@ namespace mp
 			std::vector<Playlist> m_playlists;
 			std::vector<Row> m_songRows;
 			std::string m_songRowsKey;
-			bool m_folderMissing = false, m_libraryDirty = false, m_quit = false;
-			int64_t m_lastRebuild = 0, m_lastSave = 0;
+			bool m_folderMissing = false, m_libraryDirty = false, m_quit = false, m_nowPlaying = false, m_accessDenied = false;
+			int64_t m_lastRebuild = 0, m_lastSave = 0, m_lastScan = 0;
 			std::unique_ptr<MediaControls> m_media;
 			struct Toast
 			{

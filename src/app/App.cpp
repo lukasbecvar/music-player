@@ -4,6 +4,9 @@
 #include "core/Tasks.h"
 #include "core/Util.h"
 #include "library/Playlists.h"
+#ifdef __ANDROID__
+#include "platform/Android.h"
+#endif
 #include <algorithm>
 #include <cmath>
 
@@ -11,7 +14,7 @@ namespace mp
 {
 	std::string View::key() const
 	{
-		static const char *names[] = {"songs", "albums", "album", "artists", "artist", "playlist", "queue", "settings"};
+		static const char *names[] = {"songs", "albums", "album", "artists", "artist", "playlist", "queue", "settings", "playlists"};
 		std::string k = names[int(kind)];
 		if (!id.empty())
 		{
@@ -133,6 +136,10 @@ namespace mp
 		{
 			m_view.kind = View::Kind::Artists;
 		}
+		else if (last == "playlists" && touch)
+		{
+			m_view.kind = View::Kind::Playlists;
+		}
 		else if (last == "queue")
 		{
 			m_view.kind = View::Kind::Queue;
@@ -151,11 +158,43 @@ namespace mp
 	void App::shutdown()
 	{
 		scanner.stop();
+		saveState();
+	}
+
+	void App::background()
+	{
+		covers.setSuspended(true);
+		saveState(); // the system may end the app without asking
+	}
+
+	void App::foreground()
+	{
+		covers.setSuspended(false);
+		// music copied to the phone meanwhile
+		if (!settings.musicDir.empty() && !m_folderMissing && !scanner.running() && nowMs() - m_lastScan > 60000)
+		{
+			scan();
+		}
+	}
+
+	void App::tick()
+	{
+		const int64_t now = nowMs();
+		if (player->playing() && now - m_lastSave > 15000)
+		{
+			player->save(); // a crash loses a few seconds at most
+			m_lastSave = now;
+		}
+	}
+
+	void App::saveState()
+	{
 		player->save();
 		switch (m_view.kind)
 		{
 			case View::Kind::Albums:
 			case View::Kind::Artists:
+			case View::Kind::Playlists:
 			case View::Kind::Queue:
 			case View::Kind::Playlist: settings.lastView = m_view.key(); break;
 			default: settings.lastView = "songs"; break;
@@ -201,6 +240,7 @@ namespace mp
 
 	void App::go(const View &v)
 	{
+		m_nowPlaying = false;
 		if (v == m_view)
 		{
 			return;
@@ -219,6 +259,53 @@ namespace mp
 		m_view = v;
 		selected.clear();
 		coverCacheBytes = -1;
+	}
+
+	void App::goTab(View::Kind kind)
+	{
+		go({kind});
+		m_forward.clear();
+		m_back.clear();
+		if (kind != View::Kind::Songs)
+		{
+			m_back.push_back({});
+		}
+	}
+
+	void App::openNowPlaying()
+	{
+		m_nowPlaying = touch && player->current();
+	}
+
+	bool App::backPressed(Ui &ui)
+	{
+		if (ui.menuOpen())
+		{
+			ui.closeMenu();
+		}
+		else if (dialog.kind != Dialog::Kind::None)
+		{
+			dialog = {};
+			ui.blur();
+		}
+		else if (m_nowPlaying)
+		{
+			m_nowPlaying = false;
+		}
+		else if (ui.textInputActive() || !search.empty())
+		{
+			search.clear();
+			ui.blur();
+		}
+		else if (canBack())
+		{
+			back();
+		}
+		else
+		{
+			return false;
+		}
+		return true;
 	}
 
 	void App::back()
@@ -259,13 +346,62 @@ namespace mp
 		player->pause();
 		settings.musicDir = d;
 		settings.save();
+		m_folderMissing = false;
 		player->setRoot(d);
 		covers.setRoot(d);
 		scan();
 	}
 
+	void App::withMusicAccess(std::function<void()> then)
+	{
+#ifdef __ANDROID__
+		if (!android::musicAccess())
+		{
+			android::askMusicAccess([this, alive = std::weak_ptr<bool>(m_alive), then](bool granted)
+			{
+				if (!alive.lock())
+				{
+					return;
+				}
+				m_accessDenied = !granted;
+				if (granted)
+				{
+					then();
+				}
+				else
+				{
+					m_folderMissing = true;
+				}
+			});
+			return;
+		}
+		m_accessDenied = false;
+#endif
+		then();
+	}
+
 	void App::chooseMusicDir()
 	{
+#ifdef __ANDROID__
+		withMusicAccess([this]
+		{
+			android::pick(android::Pick::Folder, {}, [this, alive = std::weak_ptr<bool>(m_alive)](const std::vector<std::string> &paths, bool failed)
+			{
+				if (!alive.lock())
+				{
+					return;
+				}
+				if (failed)
+				{
+					toast("Only folders of the phone or a memory card can be used");
+				}
+				else if (!paths.empty())
+				{
+					setMusicDir(paths[0]);
+				}
+			});
+		});
+#else
 		struct Request
 		{
 			App *app;
@@ -292,6 +428,7 @@ namespace mp
 				}
 			});
 		}, std::make_unique<Request>(Request{this, m_alive}).release(), window, settings.musicDir.empty() ? nullptr : settings.musicDir.c_str(), false);
+#endif
 	}
 
 	void App::scan(bool readAll)
@@ -300,9 +437,13 @@ namespace mp
 		{
 			return;
 		}
-		m_folderMissing = false;
-		covers.setRoot(settings.musicDir);
-		scanner.start(settings.musicDir, readAll);
+		withMusicAccess([this, readAll]
+		{
+			m_folderMissing = false;
+			m_lastScan = nowMs();
+			covers.setRoot(settings.musicDir);
+			scanner.start(settings.musicDir, readAll);
+		});
 	}
 
 	const Playlist *App::playlist(int64_t id) const
@@ -391,6 +532,18 @@ namespace mp
 
 	void App::importPlaylist()
 	{
+#ifdef __ANDROID__
+		android::pick(android::Pick::OpenPlaylists, {}, [this, alive = std::weak_ptr<bool>(m_alive)](const std::vector<std::string> &files, bool)
+		{
+			for (const std::string &f : files)
+			{
+				if (alive.lock())
+				{
+					importPlaylistFile(f);
+				}
+			}
+		});
+#else
 		struct Request
 		{
 			App *app;
@@ -415,6 +568,7 @@ namespace mp
 				}
 			});
 		}, std::make_unique<Request>(Request{this, m_alive}).release(), window, kM3u, 2, nullptr, true);
+#endif
 	}
 
 	void App::importPlaylistFile(const std::string &path)
@@ -425,13 +579,18 @@ namespace mp
 			toast("The playlist file cannot be read");
 			return;
 		}
-		const M3uImport in = readM3u(library, std::string_view(reinterpret_cast<const char *>(file->data()), file->size()), settings.musicDir, path);
+		std::string name = path;
+#ifdef __ANDROID__
+		// an address without a folder, relative entries count from the music folder
+		name = joinPath(settings.musicDir, startsWith(path, "content:") ? android::displayName(path) : fileName(path));
+#endif
+		const M3uImport in = readM3u(library, std::string_view(reinterpret_cast<const char *>(file->data()), file->size()), settings.musicDir, name);
 		if (in.tracks.empty())
 		{
 			toast("No song of this playlist is in the library");
 			return;
 		}
-		if (const int64_t id = createPlaylist(fileBaseName(path), in.tracks))
+		if (const int64_t id = createPlaylist(fileBaseName(name), in.tracks))
 		{
 			go({View::Kind::Playlist, {}, id});
 			toast(formatCount(int64_t(in.tracks.size()), "song", "songs") + " imported" + (in.notFound ? ", " + std::to_string(in.notFound) + " not found" : ""));
@@ -459,6 +618,18 @@ namespace mp
 				c = '_';
 			}
 		}
+#ifdef __ANDROID__
+		android::pick(android::Pick::SavePlaylist, name + ".m3u8", [this, id, alive = std::weak_ptr<bool>(m_alive)](const std::vector<std::string> &files, bool)
+		{
+			const Playlist *pl = alive.lock() && !files.empty() ? playlist(id) : nullptr;
+			if (!pl)
+			{
+				return;
+			}
+			const std::string text = writeM3u(library, pl->tracks, settings.musicDir, joinPath(settings.musicDir, "list.m3u8"));
+			toast(SDL_SaveFile(files[0].c_str(), text.data(), text.size()) ? "Saved as " + android::displayName(files[0]) : "The file could not be written");
+		});
+#else
 		SDL_ShowSaveFileDialog([](void *data, const char *const *files, int)
 		{
 			const std::unique_ptr<Request> r(static_cast<Request *>(data));
@@ -482,6 +653,7 @@ namespace mp
 				app->toast(writeFileAtomic(path, text.data(), text.size()) ? "Saved as " + fileName(path) : "The file could not be written");
 			});
 		}, std::make_unique<Request>(Request{this, m_alive, id}).release(), window, kM3u, 2, (name + ".m3u8").c_str());
+#endif
 	}
 
 	void App::playlistMenu(Ui &ui, int64_t id)
@@ -626,10 +798,12 @@ namespace mp
 					m.push_back({"Go to " + name, "artists", [this, v] { go(v); }, library.artist(v.id) != nullptr});
 				}
 			}
+#ifndef __ANDROID__
 			m.push_back({"Show in folder", "folder", [path = parentDir(joinPath(settings.musicDir, one->path))]
 			{
 				SDL_OpenURL(("file://" + std::string(startsWith(path, "/") ? "" : "/") + percentEncode(path)).c_str());
 			}, any});
+#endif
 		}
 		if (where.kind == View::Kind::Playlist || where.kind == View::Kind::Queue)
 		{
@@ -699,7 +873,7 @@ namespace mp
 	{
 		settings.volume = int(std::lround(std::clamp(v, 0.f, 1.f) * 100));
 		settings.muted = settings.muted && v <= 0;
-		player->setVolume(settings.muted ? 0.f : v);
+		player->setVolume(touch ? 1.f : settings.muted ? 0.f : v); // phones have their own volume
 	}
 
 	void App::toggleMute()
@@ -826,11 +1000,7 @@ namespace mp
 				ui.redrawIn(0.3);
 			}
 		}
-		if (player->playing() && now - m_lastSave > 15000)
-		{
-			player->save(); // a crash loses a few seconds at most
-			m_lastSave = now;
-		}
+		tick();
 		ui.g.setTextScale(float(settings.textScale) / 100);
 		covers.frame();
 		chrome.noDrag.clear();
@@ -839,6 +1009,7 @@ namespace mp
 
 		Gfx &g = ui.g;
 		g.clear(ui.t.bg);
+		chrome.top = chrome.bottom = ui.t.bg;
 		const Rect all{0, 0, ui.width, ui.height};
 		if (settings.musicDir.empty())
 		{
@@ -847,25 +1018,67 @@ namespace mp
 			toasts(ui, ui.height);
 			return;
 		}
+		if (ui.phone)
+		{
+			phoneFrame(ui);
+			return;
+		}
+		m_nowPlaying = false;
 		const float barH = 84, sideW = ui.width < 900 ? 200.f : 240.f;
 		const Rect bar{0, ui.height - barH, ui.width, barH}, side{0, 0, sideW, ui.height - barH};
-		const Rect top{sideW, 0, ui.width - sideW, chrome.titleH}, content{sideW, chrome.titleH, ui.width - sideW, ui.height - barH - chrome.titleH};
+		const Rect top{sideW, 0, ui.width - sideW, chrome.titleH}, middle{sideW, chrome.titleH, ui.width - sideW, ui.height - barH - chrome.titleH};
 		screens::topBar(*this, ui, top);
-		switch (m_view.kind)
-		{
-			case View::Kind::Songs: screens::songs(*this, ui, content); break;
-			case View::Kind::Albums: screens::albums(*this, ui, content); break;
-			case View::Kind::Album: screens::album(*this, ui, content); break;
-			case View::Kind::Artists: screens::artists(*this, ui, content); break;
-			case View::Kind::Artist: screens::artist(*this, ui, content); break;
-			case View::Kind::Playlist: screens::playlist(*this, ui, content); break;
-			case View::Kind::Queue: screens::queue(*this, ui, content); break;
-			case View::Kind::Settings: screens::settings(*this, ui, content); break;
-		}
+		content(ui, middle);
 		screens::sidebar(*this, ui, side);
 		screens::playerBar(*this, ui, bar);
+		chrome.bottom = ui.t.sidebar;
 		dragGhost(ui);
 		toasts(ui, ui.height - barH);
+		dialogs(ui);
+	}
+
+	void App::content(Ui &ui, const Rect &r)
+	{
+		switch (m_view.kind)
+		{
+			case View::Kind::Songs: screens::songs(*this, ui, r); break;
+			case View::Kind::Albums: screens::albums(*this, ui, r); break;
+			case View::Kind::Album: screens::album(*this, ui, r); break;
+			case View::Kind::Artists: screens::artists(*this, ui, r); break;
+			case View::Kind::Artist: screens::artist(*this, ui, r); break;
+			case View::Kind::Playlist: screens::playlist(*this, ui, r); break;
+			case View::Kind::Queue: screens::queue(*this, ui, r); break;
+			case View::Kind::Settings: screens::settings(*this, ui, r); break;
+			case View::Kind::Playlists: screens::playlists(*this, ui, r); break;
+		}
+	}
+
+	void App::phoneFrame(Ui &ui)
+	{
+		if (m_nowPlaying)
+		{
+			screens::nowPlaying(*this, ui, {0, 0, ui.width, ui.height});
+			toasts(ui, ui.height);
+		}
+		else
+		{
+			// a phone on its side is too low for two bars, they share one
+			const bool low = ui.height < 480 && player->current();
+			const float topH = 56, tabsH = low ? 62.f : 58.f, miniH = player->current() ? 62.f : 0.f, split = low ? std::floor(ui.width * 0.45f) : 0.f;
+			const float bottom = ui.height - tabsH - (low ? 0.f : miniH);
+			content(ui, {0, topH, ui.width, bottom - topH});
+			screens::phoneTop(*this, ui, {0, 0, ui.width, topH});
+			screens::miniPlayer(*this, ui, {0, bottom, low ? split : ui.width, miniH});
+			screens::phoneTabs(*this, ui, {split, ui.height - tabsH, ui.width - split, tabsH});
+			chrome.bottom = ui.t.sidebar;
+			dragGhost(ui);
+			toasts(ui, bottom);
+		}
+		if (dialog.kind != Dialog::Kind::None)
+		{
+			chrome.top = chrome.top.mix(Color::rgb(0x000000), float(ui.t.scrim.a) / 255);
+			chrome.bottom = chrome.bottom.mix(Color::rgb(0x000000), float(ui.t.scrim.a) / 255);
+		}
 		dialogs(ui);
 	}
 

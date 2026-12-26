@@ -24,7 +24,7 @@ library were set by it.
 - 646 different artist tags. 413 hold more names separated by `/`, 5 by a comma, 14 contain `&`.
 
 ## What follows from it
-- `/` and `;` split artists, so each one gets a page of their own. Names such as AC/DC stay whole. A comma and `&` do not split, they are
+- `/` and `;` split artists, so each one gets a page of their own. Names that contain a slash themselves stay whole. A comma and `&` do not split, they are
   often part of a name.
 - Guests on a song do not turn an album into a compilation; the album artist, or else the artist most songs share, names it.
 - Albums are compared without letter case and diacritics.

@@ -46,17 +46,32 @@ namespace mp
 	Gfx::Gfx() = default;
 	Gfx::~Gfx()
 	{
+		dropTextures();
+	}
+
+	void Gfx::dropTextures()
+	{
 		for (auto &[k, t] : m_corners)
 		{
 			SDL_DestroyTexture(t);
 		}
+		m_corners.clear();
 		for (auto &[k, t] : m_icons)
 		{
 			SDL_DestroyTexture(t);
 		}
+		m_icons.clear();
 		if (m_shadowTex)
 		{
 			SDL_DestroyTexture(m_shadowTex);
+			m_shadowTex = nullptr;
+		}
+		for (Font *f : {m_regular.get(), m_semibold.get()})
+		{
+			if (f)
+			{
+				f->dropTextures();
+			}
 		}
 	}
 

@@ -6,6 +6,10 @@ namespace mp::screens
 {
 	void windowButtons(App &app, Ui &ui, const Rect &r)
 	{
+		if (ui.touch)
+		{
+			return; // the system closes and hides apps
+		}
 		const bool maximized = (SDL_GetWindowFlags(app.window) & SDL_WINDOW_MAXIMIZED) != 0;
 		struct Button
 		{
@@ -59,6 +63,12 @@ namespace mp::screens
 		}
 		const Rect field{x + 80, r.y + 7, std::min(340.f, r.w - 80 - 20 - 46 * 3 - 30), 34};
 		app.chrome.noDrag.push_back(field);
+		searchField(app, ui, field);
+		windowButtons(app, ui, r);
+	}
+
+	void searchField(App &app, Ui &ui, const Rect &field)
+	{
 		const Ui::Id id = ui.id("search");
 		const std::string before = app.search;
 		if (ui.inputOk() && ui.in.ctrl() && ui.in.key(SDLK_F))
@@ -67,7 +77,7 @@ namespace mp::screens
 			ui.redraw();
 		}
 		const bool leave = ui.focused(id) && ui.in.key(SDLK_ESCAPE);
-		const Rect clear{field.right() - 30, field.y + 4, 26, 26};
+		const Rect clear{field.right() - field.h + 4, field.y + 4, field.h - 8, field.h - 8};
 		bool cleared = false;
 		if (!app.search.empty())
 		{
@@ -81,7 +91,7 @@ namespace mp::screens
 		if (!app.search.empty())
 		{
 			ui.g.fillRect(clear, ui.t.surface2);
-			ui.g.icon("close", clear.inset(6), ui.t.textDim);
+			ui.g.icon("close", {clear.cx() - 7, clear.cy() - 7, 14, 14}, ui.t.textDim);
 		}
 		if (cleared || leave)
 		{
@@ -91,7 +101,7 @@ namespace mp::screens
 		if (app.search != before)
 		{
 			const View::Kind k = app.view().kind;
-			if (!app.search.empty() && k != View::Kind::Songs && k != View::Kind::Albums && k != View::Kind::Artists && k != View::Kind::Playlist)
+			if (!app.search.empty() && k != View::Kind::Songs && k != View::Kind::Albums && k != View::Kind::Artists && k != View::Kind::Playlist && k != View::Kind::Playlists)
 			{
 				const std::string text = app.search;
 				app.go({}); // these screens have nothing to filter
@@ -100,7 +110,6 @@ namespace mp::screens
 			ui.scrollTo(ui.id("table:songs"), 0, false);
 			ui.redraw();
 		}
-		windowButtons(app, ui, r);
 	}
 
 	void sidebar(App &app, Ui &ui, const Rect &r)
@@ -115,7 +124,7 @@ namespace mp::screens
 		float y = r.y + 60;
 		auto item = [&](Ui::Id id, const Rect &b, const char *icon, const std::string &label, bool active)
 		{
-			const Ui::Hit h = ui.interact(id, b);
+			const Ui::Hit h = ui.interact(id, b, ui.touch);
 			if (h.hovered)
 			{
 				ui.setCursor(SDL_SYSTEM_CURSOR_POINTER);

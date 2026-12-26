@@ -113,9 +113,42 @@ jobs:
           name: windows
           files: dist/*.exe
 
+  android:
+    name: Android apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG || github.sha }}
+      - uses: ./.github/actions/release-version
+      - uses: ./.github/actions/compiler-image
+        with:
+          target: android
+      - name: Build
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          # updates install only over the same signature, a release must never be signed with a throwaway key
+          if [ -n "$KEYSTORE" ]; then
+            mkdir -p build && echo "$KEYSTORE" | base64 -d > build/release.jks
+            export ANDROID_KEYSTORE=build/release.jks
+          elif [ -n "$TAG" ]; then
+            echo "::error::The secret ANDROID_KEYSTORE_BASE64 is missing"
+            exit 1
+          fi
+          JOBS=$(nproc) CPUS=$(nproc) MEM=6g ./build.sh android
+          rm -f build/release.jks
+      - uses: ./.github/actions/publish
+        with:
+          name: android
+          files: dist/*.apk
+
   checksums:
     name: SHA256SUMS
-    needs: [linux, deb, rpm, windows]
+    needs: [linux, deb, rpm, windows, android]
     runs-on: ubuntu-24.04
     steps:
       - name: Release files

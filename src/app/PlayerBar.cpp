@@ -5,36 +5,28 @@
 
 namespace mp::screens
 {
-	namespace
+	Slide slide(Ui &ui, Ui::Id id, const Rect &r, float value, bool enabled)
 	{
-		// slim line that grows a handle under the pointer; returns the value while dragging and once more on release
-		struct Slide
+		Slide s;
+		const Ui::Hit h = enabled ? ui.interact(id, r.inset(ui.touch ? -10.f : 0.f, 0)) : Ui::Hit{};
+		const float at = std::clamp((ui.in.mx - r.x) / r.w, 0.f, 1.f);
+		s.held = h.held && ui.in.down[0];
+		s.released = ui.activeId() == id && ui.in.released[0];
+		s.value = s.held || s.released ? at : value;
+		if (h.hovered)
 		{
-			bool held = false, released = false;
-			float value = 0;
-		};
-		Slide slide(Ui &ui, Ui::Id id, const Rect &r, float value, bool enabled)
-		{
-			Slide s;
-			const Ui::Hit h = enabled ? ui.interact(id, r) : Ui::Hit{};
-			const float at = std::clamp((ui.in.mx - r.x) / r.w, 0.f, 1.f);
-			s.held = h.held && ui.in.down[0];
-			s.released = ui.activeId() == id && ui.in.released[0];
-			s.value = s.held || s.released ? at : value;
-			if (h.hovered)
-			{
-				ui.setCursor(SDL_SYSTEM_CURSOR_POINTER);
-			}
-			const bool hot = h.hovered || s.held;
-			const Rect line{r.x, r.cy() - 2, r.w, 4};
-			ui.g.fillRect(line, ui.t.surface2, 2);
-			ui.g.fillRect({line.x, line.y, line.w * std::clamp(s.value, 0.f, 1.f), line.h}, enabled ? hot ? ui.t.accent : ui.t.text.alpha(0.85f) : ui.t.surface2, 2);
-			if (hot)
-			{
-				ui.g.fillRect({line.x + line.w * s.value - 6, r.cy() - 6, 12, 12}, ui.t.text, 6);
-			}
-			return s;
+			ui.setCursor(SDL_SYSTEM_CURSOR_POINTER);
 		}
+		const bool hot = h.hovered || s.held;
+		const Rect line{r.x, r.cy() - 2, r.w, 4};
+		ui.g.fillRect(line, ui.t.surface2, 2);
+		ui.g.fillRect({line.x, line.y, line.w * std::clamp(s.value, 0.f, 1.f), line.h}, enabled ? hot ? ui.t.accent : ui.t.text.alpha(0.85f) : ui.t.surface2, 2);
+		if (hot || (ui.touch && enabled))
+		{
+			const float k = s.held && ui.touch ? 9.f : 6.f;
+			ui.g.fillRect({line.x + line.w * s.value - k, r.cy() - k, 2 * k, 2 * k}, ui.t.text, k);
+		}
+		return s;
 	}
 
 	void playerBar(App &app, Ui &ui, const Rect &r)
@@ -147,6 +139,16 @@ namespace mp::screens
 		}
 
 		// volume and queue
+		const bool queueOpen = app.view().kind == View::Kind::Queue;
+		if (ui.touch) // the volume is on the side of the device
+		{
+			if (ui.iconButton(ui.id("queue"), {r.right() - 64, r.cy() - 22, 44, 44}, "queue", {}, queueOpen ? t.accent : t.textDim))
+			{
+				queueOpen && app.canBack() ? app.back() : app.go({View::Kind::Queue});
+			}
+			ui.popId();
+			return;
+		}
 		const float vx = r.right() - 20 - 110;
 		const Rect volume{vx, r.cy() - 10, 110, 20};
 		const float v = app.settings.muted ? 0.f : float(app.settings.volume) / 100;
@@ -166,7 +168,6 @@ namespace mp::screens
 			app.setVolume(v + (ui.in.wheelY > 0 ? 0.05f : -0.05f));
 			ui.redraw();
 		}
-		const bool queueOpen = app.view().kind == View::Kind::Queue;
 		if (ui.iconButton(ui.id("queue"), {vx - 82, r.cy() - 17, 34, 34}, "queue", "Queue", queueOpen ? t.accent : t.textDim))
 		{
 			queueOpen && app.canBack() ? app.back() : app.go({View::Kind::Queue});

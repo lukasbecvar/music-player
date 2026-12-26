@@ -108,13 +108,20 @@ namespace mp
 	Covers::~Covers()
 	{
 		m_alive.reset();
-		for (auto &[k, e] : m_entries)
+		dropTextures();
+	}
+
+	void Covers::dropTextures()
+	{
+		std::erase_if(m_entries, [](const auto &e)
 		{
-			if (e.texture)
+			if (e.second.texture)
 			{
-				SDL_DestroyTexture(e.texture);
+				SDL_DestroyTexture(e.second.texture);
 			}
-		}
+			return e.second.texture != nullptr;
+		});
+		m_bytes = 0;
 	}
 
 	void Covers::setRoot(const std::string &root)
@@ -190,6 +197,11 @@ namespace mp
 		{
 			if (!alive.lock())
 			{
+				return;
+			}
+			if (m_suspended)
+			{
+				m_entries.erase(key); // asked for again with the next frame
 				return;
 			}
 			Entry &e = m_entries[key];

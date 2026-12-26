@@ -355,7 +355,7 @@ namespace mp
 			for (size_t i = 0; i < parts.size(); ++i)
 			{
 				std::string name = parts[i];
-				// glue back what is one name: a known one, or a single letter next to the slash (K/DA)
+				// glue back what is one name: a known one, or a single letter next to the slash
 				while (i + 1 < parts.size())
 				{
 					const std::string joined = name + "/" + parts[i + 1];
@@ -390,7 +390,7 @@ namespace mp
 		{
 			++i;
 		}
-		// a number of up to three digits followed by a separator is a position, "1999" or "7 rings" are not
+		// a number of up to three digits followed by a separator is a position, a year or a number without one is not
 		if (i > 0 && i <= 3 && i < base.size())
 		{
 			size_t j = i;

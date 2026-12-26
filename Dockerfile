@@ -3,6 +3,7 @@
 #
 #   target "linux"    native Linux builds + AppImage/.deb/.rpm, x86_64 or aarch64 like the machine (local builds: ./build.sh)
 #   target "windows"  linux + MinGW-w64 cross compiler            (GitHub release)
+#   target "android"  linux + JDK, Android SDK and NDK            (GitHub release)
 #
 # Each prefix /opt/deps/<target> holds static SDL3 and an audio-only FFmpeg; SQLite is compiled with the app from /opt/deps/src/sqlite.
 #
@@ -57,6 +58,14 @@ windows)
         --ar=x86_64-w64-mingw32-ar --ranlib=x86_64-w64-mingw32-ranlib \
         --strip=x86_64-w64-mingw32-strip --windres=x86_64-w64-mingw32-windres"
     ;;
+android-*)
+    ndk=$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64; cpu=${t#android-}
+    # position independent assembly is only guaranteed on ARM, on x86-64 (the emulator) it is left out
+    ffcross="--enable-cross-compile --target-os=android --arch=$cpu \
+        --cc=$ndk/bin/$cpu-linux-android29-clang --cxx=$ndk/bin/$cpu-linux-android29-clang++ \
+        --ar=$ndk/bin/llvm-ar --ranlib=$ndk/bin/llvm-ranlib --strip=$ndk/bin/llvm-strip --nm=$ndk/bin/llvm-nm"
+    [ "$cpu" = aarch64 ] || ffcross="$ffcross --disable-asm"
+    ;;
 *)
     ffcross=""
     ;;
@@ -94,4 +103,25 @@ RUN apt-get update && nice -n 19 apt-get install -y --no-install-recommends g++-
     && rm -rf /var/lib/apt/lists/*
 COPY cmake/toolchain-mingw64.cmake /opt/toolchain-mingw64.cmake
 RUN mp-build-deps windows -DCMAKE_TOOLCHAIN_FILE=/opt/toolchain-mingw64.cmake
+WORKDIR /src
+
+# android builder: an APK is put together from the command line tools alone, no Gradle
+FROM linux AS android
+
+RUN apt-get update && nice -n 19 apt-get install -y --no-install-recommends openjdk-17-jdk-headless zip && rm -rf /var/lib/apt/lists/*
+ARG CMDLINE_TOOLS=17093898
+ARG NDK_VERSION=27.2.12479018
+ENV ANDROID_SDK_ROOT=/opt/android-sdk ANDROID_NDK_ROOT=/opt/android-sdk/ndk/${NDK_VERSION}
+RUN mkdir -p ${ANDROID_SDK_ROOT}/cmdline-tools \
+    && wget -q https://dl.google.com/android/repository/commandlinetools-linux-${CMDLINE_TOOLS}_latest.zip -O /tmp/clt.zip \
+    && unzip -q /tmp/clt.zip -d ${ANDROID_SDK_ROOT}/cmdline-tools \
+    && mv ${ANDROID_SDK_ROOT}/cmdline-tools/cmdline-tools ${ANDROID_SDK_ROOT}/cmdline-tools/latest && rm /tmp/clt.zip \
+    && yes | ${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null \
+    && ${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager --install "platforms;android-35" "build-tools;35.0.1" "ndk;${NDK_VERSION}" >/dev/null \
+    && chmod -R a+rX ${ANDROID_SDK_ROOT}
+# phones, and x86-64 for the emulator
+RUN for abi in arm64-v8a:aarch64 x86_64:x86_64; do \
+        mp-build-deps android-${abi#*:} -DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake \
+            -DANDROID_ABI=${abi%:*} -DANDROID_PLATFORM=android-29 -DANDROID_STL=c++_static || exit 1; \
+    done
 WORKDIR /src

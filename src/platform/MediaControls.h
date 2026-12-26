@@ -21,7 +21,7 @@ namespace mp
 		int repeat = 0; // off, all, one
 	};
 
-	// media keys and the player widget of the desktop, MPRIS over D-Bus on Linux, nothing elsewhere
+	// media keys and the player widget of the desktop, MPRIS over D-Bus on Linux, a media session on Android, nothing elsewhere
 	class MediaControls
 	{
 		public:

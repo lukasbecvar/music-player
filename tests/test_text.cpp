@@ -10,7 +10,7 @@ using Names = std::vector<std::string>;
 TEST_CASE("search text has no case and no diacritics")
 {
 	CHECK(foldText("Žluté SVĚTLO") == "zlute svetlo");
-	CHECK(foldText("Beyoncé – Déjà Vu") == "beyonce - deja vu");
+	CHECK(foldText("Renée – Déjà Vu") == "renee - deja vu");
 	CHECK(foldText("Straße Łódź Ærø") == "strasse lodz aero");
 	CHECK(foldText("Z\xCC\x8Clute\xCC\x81") == "zlute"); // letters with separate marks
 	CHECK(foldText("ПРИВЕТ") == "привет");
@@ -44,23 +44,23 @@ TEST_CASE("broken Windows-1250 tags are repaired, foreign names are left alone")
 	CHECK(repaired("P\xC3\xB8\xC3\xAD\xC5\xA1t\xC4\x9B") == "Pøíště"); // has real Czech letters, so it was no Latin-1
 	CHECK(repaired("Pøíbìh") == "Příběh");
 	CHECK(repaired("Crème Brûlée") == "Crème Brûlée");
-	CHECK(repaired("Sigur Rós – Glósóli") == "Sigur Rós – Glósóli");
-	CHECK(repaired("Møme") == "Møme");
+	CHECK(repaired("Þór – Glóðin") == "Þór – Glóðin");
+	CHECK(repaired("Søren") == "Søren");
 	CHECK(repaired("Žluté světlo") == "Žluté světlo");
 	CHECK(repaired("  a\tb\n") == "a b");
 }
 
 TEST_CASE("several artists in one tag")
 {
-	CHECK(splitArtists("Tyga/A Boogie Wit da Hoodie") == Names{"Tyga", "A Boogie Wit da Hoodie"});
-	CHECK(splitArtists("Zuna; Azet;Zuna") == Names{"Zuna", "Azet"});
+	CHECK(splitArtists("Cyril/Dana and the Band") == Names{"Cyril", "Dana and the Band"});
+	CHECK(splitArtists("Adam; Boris;Adam") == Names{"Adam", "Boris"});
 	CHECK(splitArtists("AC/DC") == Names{"AC/DC"});
-	CHECK(splitArtists("AC/DC/Axl Rose") == Names{"AC/DC", "Axl Rose"});
+	CHECK(splitArtists("AC/DC/Emil") == Names{"AC/DC", "Emil"});
 	CHECK(splitArtists("K/DA") == Names{"K/DA"});
-	CHECK(splitArtists("Simon & Garfunkel") == Names{"Simon & Garfunkel"});
+	CHECK(splitArtists("Filip & Gita") == Names{"Filip & Gita"});
 	CHECK(splitArtists(" / ").empty());
 	CHECK(splitArtists("").empty());
-	CHECK(displayArtists("Huncho Jack/Travis Scott") == "Huncho Jack, Travis Scott");
+	CHECK(displayArtists("Hana Malá/Ivan Velký") == "Hana Malá, Ivan Velký");
 }
 
 TEST_CASE("titles from file names")
@@ -68,7 +68,7 @@ TEST_CASE("titles from file names")
 	CHECK(titleFromFileName("dir/03 - Odjezdy.mp3") == "Odjezdy");
 	CHECK(titleFromFileName("01. Intro.flac") == "Intro");
 	CHECK(titleFromFileName("07 Orbit.flac") == "Orbit");
-	CHECK(titleFromFileName("7 rings.mp3") == "7 rings");
+	CHECK(titleFromFileName("7 dveří.mp3") == "7 dveří");
 	CHECK(titleFromFileName("1999.mp3") == "1999");
 	CHECK(titleFromFileName("99 Luftballons.mp3") == "99 Luftballons");
 }

@@ -242,7 +242,7 @@ namespace mp
 			{
 				continue;
 			}
-			// "Zuna, Azet" owns the album twice, once per artist
+			// an album credited to several artists belongs to each of them
 			for (const std::string &name : splitArtists(m_tracks[album.tracks[0]].tags.albumArtist.empty() ? album.artist : m_tracks[album.tracks[0]].tags.albumArtist))
 			{
 				Artist &a = get(name);

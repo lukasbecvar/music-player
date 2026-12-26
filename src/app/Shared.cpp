@@ -133,26 +133,29 @@ namespace mp::screens
 
 	namespace
 	{
-		constexpr float kGap = 20, kPad = 24, kMinCard = 168;
-
-		int columns(float width)
+		float gap(const Ui &ui)
 		{
-			return std::max(2, int((width - 2 * kPad + kGap) / (kMinCard + kGap)));
+			return ui.phone ? 14.f : 20.f;
 		}
-		float cardWidth(float width)
+		int columns(const Ui &ui, float width)
 		{
-			const int n = columns(width);
-			return std::floor((width - 2 * kPad - kGap * float(n - 1)) / float(n));
+			const float card = ui.phone ? 140.f : 168.f;
+			return std::max(2, int((width - 2 * ui.pad() + gap(ui)) / (card + gap(ui))));
+		}
+		float cardWidth(const Ui &ui, float width)
+		{
+			const int n = columns(ui, width);
+			return std::floor((width - 2 * ui.pad() - gap(ui) * float(n - 1)) / float(n));
 		}
 		float cardHeight(const Ui &ui, float width)
 		{
-			return cardWidth(width) + 14 + ui.g.lineHeight(14) + ui.g.lineHeight(13) + 22;
+			return cardWidth(ui, width) + 14 + ui.g.lineHeight(14) + ui.g.lineHeight(13) + 22;
 		}
 	}
 
 	float albumGridHeight(const Ui &ui, float width, size_t count)
 	{
-		const int n = columns(width);
+		const int n = columns(ui, width);
 		return float((int(count) + n - 1) / n) * cardHeight(ui, width);
 	}
 
@@ -160,8 +163,8 @@ namespace mp::screens
 	{
 		Gfx &g = ui.g;
 		const Theme &t = ui.t;
-		const int n = columns(r.w);
-		const float w = cardWidth(r.w), h = cardHeight(ui, r.w);
+		const int n = columns(ui, r.w);
+		const float kPad = ui.pad(), kGap = gap(ui), w = cardWidth(ui, r.w), h = cardHeight(ui, r.w);
 		const Rect clip = g.clip();
 		const int first = std::max(0, int((clip.y - top) / h)), last = int((clip.bottom() - top) / h) + 1;
 		const Track *playing = app.player->current();
@@ -172,7 +175,7 @@ namespace mp::screens
 			const Rect hot = card.inset(-8, -8);
 			const Ui::Id id = ui.id(a.id);
 			const Rect play{card.right() - 52, card.y + w - 52, 44, 44};
-			const bool overPlay = ui.hovering(play);
+			const bool overPlay = !ui.touch && ui.hovering(play);
 			const bool over = ui.hovering(hot);
 			const float hv = ui.anim(id, over ? 1.f : 0.f, 18.f);
 			const Color back = t.bg.mix(t.surface, hv);
@@ -185,7 +188,7 @@ namespace mp::screens
 			y += g.lineHeight(14) + 2;
 			g.textIn(FontWeight::Regular, 13, {card.x, y, w, g.lineHeight(13)}, (a.date ? std::to_string(a.date / 10000) + " · " : "") + a.artist, t.textDim);
 			bool clickedPlay = false;
-			if (hv > 0.05f)
+			if (hv > 0.05f && !ui.touch)
 			{
 				g.shadow(play, 22, 8, Color::rgb(0x000000, uint8_t(0x80 * hv)));
 				const bool pause = current && app.player->playing();
@@ -199,12 +202,12 @@ namespace mp::screens
 			{
 				continue;
 			}
-			const Ui::Hit hit = ui.interact(id, hot);
+			const Ui::Hit hit = ui.interact(id, hot, ui.touch);
 			if (hit.hovered)
 			{
 				ui.setCursor(SDL_SYSTEM_CURSOR_POINTER);
 			}
-			if (hit.dragStarted)
+			if (hit.dragStarted && !ui.touch)
 			{
 				app.drag = {true, a.tracks, {}, "album"};
 			}

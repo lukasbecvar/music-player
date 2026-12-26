@@ -77,6 +77,10 @@ namespace mp
 			float width = 0, height = 0;
 			float dt = 0;
 			double time = 0;
+			bool touch = false; // a device controlled by fingers
+			bool phone = false; // and too narrow for the sidebar
+			float pad() const { return phone ? 16.f : 24.f; } // free space beside the content
+			std::function<void()> onLongPress; // short vibration
 			void begin(const Input &input, float w, float h, float dtSeconds);
 			void end();
 			bool wantsRedraw() const { return m_redraw; }
@@ -105,6 +109,7 @@ namespace mp
 			Hit interact(Id id, const Rect &r, bool allowLongPress = false);
 			Id activeId() const { return m_active; }
 			bool pointerConsumed() const { return m_consumed; }
+			void holdScroll() { m_holdScroll = true; } // the finger moves something else until it is lifted
 			void consumePointer() { m_consumed = true; }
 			void setPointerBlocked(bool blocked) { m_pointerBlocked = blocked; } // pointer over an on-top overlay, lower layers must not get it
 			bool pointerBlocked() const { return m_pointerBlocked; }
@@ -155,6 +160,7 @@ namespace mp
 				bool dragging = false;
 				float grabY = 0, grabOffset = 0;
 				double lastWheel = 0;
+				Rect thumb{}; // scrollbar handle of the last frame
 			};
 			struct ScrollFrame
 			{
@@ -183,6 +189,7 @@ namespace mp
 			std::vector<ScrollFrame> m_scrollStack;
 			std::vector<Rect> m_scrollbars;
 			Id m_touchScroll = 0; // scroll area dragged by finger
+			bool m_holdScroll = false;
 			Id m_focus = 0, m_focusRequest = 0;
 			size_t m_caret = 0, m_anchor = 0;
 			float m_textScroll = 0;

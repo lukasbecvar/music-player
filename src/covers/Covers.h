@@ -40,6 +40,9 @@ namespace mp
 			void prepare(const Track &t); // makes sure file() exists soon
 			std::function<void()> onLoaded;
 
+			void setSuspended(bool on) { m_suspended = on; } // no window to make textures for
+			void dropTextures();
+
 			static int64_t cacheBytes(const std::string &dir);
 			void clearCache();
 
@@ -65,6 +68,7 @@ namespace mp
 			std::unordered_map<std::string, Entry> m_entries;
 			size_t m_bytes = 0;
 			uint64_t m_frame = 0;
+			bool m_suspended = false;
 			std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
 			std::mutex m_wantedMutex;
 			std::unordered_map<std::string, uint64_t> m_wanted; // jobs that scrolled away are skipped

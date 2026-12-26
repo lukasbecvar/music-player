@@ -29,23 +29,23 @@ namespace mp::screens
 			list = app.library.findArtists(app.search);
 		}
 		Gfx &g = ui.g;
-		const float headerH = 92, rowH = 68;
-		const int n = std::max(1, int((r.w - 48) / 280));
-		const float w = std::floor((r.w - 48) / float(n));
+		const float headerH = 92, rowH = 68, pad = ui.pad();
+		const int n = std::max(1, int((r.w - 2 * pad) / 280));
+		const float w = std::floor((r.w - 2 * pad) / float(n));
 		ui.pushId("artists");
 		const float off = ui.beginScroll(ui.id("list"), r, headerH + float((int(list.size()) + n - 1) / n) * rowH + 24);
-		listHeader(app, ui, {r.x + 24, r.y - off, r.w - 48, headerH}, "Artists", formatCount(int64_t(list.size()), "artist", "artists"), {});
+		listHeader(app, ui, {r.x + pad, r.y - off, r.w - 2 * pad, headerH}, "Artists", formatCount(int64_t(list.size()), "artist", "artists"), {});
 		const float top = r.y - off + headerH + 4;
 		if (list.empty())
 		{
-			g.textIn(FontWeight::Regular, 14, {r.x + 24, top + 10, r.w - 48, 24}, "Nothing found for \"" + app.search + "\"", ui.t.textDim);
+			g.textIn(FontWeight::Regular, 14, {r.x + pad, top + 10, r.w - 2 * pad, 24}, "Nothing found for \"" + app.search + "\"", ui.t.textDim);
 		}
 		const int first = std::max(0, int((r.y - top) / rowH)) * n, last = (int((r.bottom() - top) / rowH) + 1) * n;
 		for (int i = first; i < std::min(int(list.size()), last); ++i)
 		{
 			const Artist &a = *list[size_t(i)];
-			const Rect b{r.x + 24 + float(i % n) * w, top + float(i / n) * rowH, w - 8, rowH - 6};
-			const Ui::Hit h = ui.interact(ui.id(a.id), b);
+			const Rect b{r.x + pad + float(i % n) * w, top + float(i / n) * rowH, w - 8, rowH - 6};
+			const Ui::Hit h = ui.interact(ui.id(a.id), b, ui.touch);
 			const Color back = h.hovered ? ui.t.surface : ui.t.bg;
 			g.fillRect(b, back, 8);
 			cover(app, ui, {b.x + 8, b.cy() - 24, 48, 48}, app.library.track(a.coverTrack), back, 24, "artists");
@@ -84,6 +84,7 @@ namespace mp::screens
 		{
 			own.push_back(app.library.album(id));
 		}
+		const float pad = ui.pad();
 		const Sorting fallback{SortBy::Released, true};
 		std::vector<int64_t> ids = a->tracks;
 		app.library.sort(ids, app.settings.sorting("artist", fallback));
@@ -95,15 +96,15 @@ namespace mp::screens
 		t.headerH = 152 + grid + 52;
 		t.header = [&](const Rect &h)
 		{
-			listHeader(app, ui, {h.x + 24, h.y, h.w - 48, 152}, a->name, counts(*a), ids);
+			listHeader(app, ui, {h.x + pad, h.y, h.w - 2 * pad, 152}, a->name, counts(*a), ids);
 			if (!own.empty())
 			{
-				ui.g.textIn(FontWeight::SemiBold, 18, {h.x + 24, h.y + 152, h.w - 48, 30}, "Albums", ui.t.text);
+				ui.g.textIn(FontWeight::SemiBold, 18, {h.x + pad, h.y + 152, h.w - 2 * pad, 30}, "Albums", ui.t.text);
 				albumGrid(app, ui, h, h.y + 152 + 44, own);
 			}
 			const float y = h.y + 152 + grid;
-			ui.g.textIn(FontWeight::SemiBold, 18, {h.x + 24, y + 8, h.w - 48, 30}, "Songs", ui.t.text);
-			sortButton(app, ui, {h.x + 24, y + 6, h.w - 48, 34}, "artist", fallback, {{SortBy::Title, "Title"}, {SortBy::Album, "Album"}, {SortBy::Released, "Release date"},
+			ui.g.textIn(FontWeight::SemiBold, 18, {h.x + pad, y + 8, h.w - 2 * pad, 30}, "Songs", ui.t.text);
+			sortButton(app, ui, {h.x + pad, y + 6, h.w - 2 * pad, 34}, "artist", fallback, {{SortBy::Title, "Title"}, {SortBy::Album, "Album"}, {SortBy::Released, "Release date"},
 				{SortBy::Added, "Date added"}, {SortBy::Length, "Length"}});
 		};
 		songTable(app, ui, r, t);

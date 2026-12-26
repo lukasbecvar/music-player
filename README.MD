@@ -1,7 +1,7 @@
 # Music Player
 An offline music player: it reads a folder with music and offers it by song, album and artist, with playlists and a queue.
 **Music files are never changed** and the app never connects to the internet.
-C++20 · custom UI on SDL3 · FFmpeg · SQLite. One binary for Linux (x86-64, ARM64) and Windows.
+C++20 · custom UI on SDL3 · FFmpeg · SQLite. One binary for Linux (x86-64, ARM64) and Windows, an APK for Android.
 
 ## Preview
 ![preview](.github/assets/preview.png)
@@ -18,7 +18,7 @@ The host only needs Docker. Everything else is in the compiler image (`Dockerfil
 The first build creates the compiler image, which takes a few minutes.
 By default the build limits CPU and memory so the machine stays usable: `JOBS=2 CPUS=1.5 MEM=4g`.
 On an idle machine: `JOBS=8 CPUS=8 MEM=8g ./build.sh`.
-Packages: `./build.sh appimage | deb | rpm | windows | release`. The Windows tools are in a separate `windows` image.
+Packages: `./build.sh appimage | deb | rpm | windows | android | release`. The Windows and Android tools are in images of their own (`windows`, `android`).
 
 ## Features
 - **Formats:** MP3, FLAC, M4A (AAC, ALAC), OGG, Opus, WAV, AIFF, WMA, APE and WavPack.
@@ -29,7 +29,18 @@ Packages: `./build.sh appimage | deb | rpm | windows | release`. The Windows too
 - **Queue:** playing a song queues the whole list it is in, as shown. Play next, Add to queue, shuffle, repeat all or one, order by dragging. The list scrolls along with the playing song, except in shuffle. The queue is restored after a restart, paused.
 - **Sound:** no gap between songs, ReplayGain by song or album (or off), follows the default sound device. A damaged file is skipped with a message; after five in a row the player stops.
 - **Desktop:** media keys and the system's player controls through MPRIS on Linux. A second start brings the running window forward.
+- **Android:** see below.
 - **Quiet:** the window is drawn only when something changes.
+
+## Android
+Android 10 and newer, 64-bit ARM. Download the `.apk` from the release and open it; the phone asks once to allow installing from that source.
+- **Music:** choose the `Music` folder, another one (also on a memory card) or the whole phone. The app asks only for access to music and audio and has no internet permission.
+- **Playing:** goes on with the screen off. Controls are in the notification, on the lock screen and on headphones. It pauses for a call and continues after it, and stops when headphones are disconnected or another player starts.
+- **Touch:** a tap plays, holding a song, album, artist or playlist opens its menu. The queue and playlists are ordered by the handle on the right. Pulling the cover down closes the player.
+- **Covers** come from the songs themselves; Android hides picture files in the folders from the app.
+- Closing the app in the list of recent apps stops the music.
+
+An APK built locally is signed with a key made on the spot, one from the release with the key of the author. One does not install over the other.
 
 ## Keys
 | | |
@@ -54,7 +65,7 @@ Packages: `./build.sh appimage | deb | rpm | windows | release`. The Windows too
 | covers (may be deleted) | `~/.cache/music-player/covers` | `%LOCALAPPDATA%\music-player\cache` |
 
 ## Command line
-`--data-dir DIR` keeps everything in one folder, `--music DIR` sets the music folder, `--size WxH`, `--version`, `MP_DEBUG=1` for a verbose log.
+`--data-dir DIR` keeps everything in one folder, `--music DIR` sets the music folder, `--size WxH`, `--phone` (layout and touch control of a phone), `--version`, `MP_DEBUG=1` for a verbose log.
 
 `--automate FILE` drives the app from a file, one step per line: `click X Y`, `dblclick`, `rclick`, `move`, `drag X Y X2 Y2`, `wheel N`,
 `key ctrl+F`, `mods shift+` (held until `mods none`), `text …`, `wait MS`, `shot FILE.png`, `quit`. Without a window and without sound:

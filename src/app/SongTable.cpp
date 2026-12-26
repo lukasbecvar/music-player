@@ -8,7 +8,7 @@ namespace mp::screens
 {
 	namespace
 	{
-		constexpr float kPad = 24, kColumnsH = 34, kSectionH = 44;
+		constexpr float kSectionH = 44;
 	}
 
 	void songTable(App &app, Ui &ui, const Rect &r, const SongTable &spec)
@@ -16,7 +16,8 @@ namespace mp::screens
 		Gfx &g = ui.g;
 		const Theme &t = ui.t;
 		const std::vector<Row> &rows = *spec.rows;
-		const float rowH = std::round(std::max(52.f, g.lineHeight(14) + g.lineHeight(13) + 12));
+		const float kPad = ui.pad(), kColumnsH = ui.phone ? 0.f : 34.f; // a phone has no columns to name
+		const float rowH = std::round(std::max(ui.touch ? 62.f : 52.f, g.lineHeight(14) + g.lineHeight(13) + 12));
 		const Ui::Id scroll = ui.id("table:" + spec.key);
 		std::set<uint64_t> &selected = app.selected[spec.key];
 		ui.pushId(spec.key);
@@ -109,10 +110,11 @@ namespace mp::screens
 
 		// columns
 		const float x = r.x + kPad, right = r.right() - kPad;
-		const float timeW = 64, dateW = r.w > 720 ? std::ceil(g.textWidth(FontWeight::Regular, 13, "30 Nov 2020")) + 32 : 0.f;
+		const float buttonsW = ui.touch ? spec.reorder ? 84.f : 40.f : 0.f; // menu, handle for moving
+		const float timeW = ui.phone ? 0.f : 64.f, timeX = right - buttonsW - timeW, dateW = r.w > 720 ? std::ceil(g.textWidth(FontWeight::Regular, 13, "30 Nov 2020")) + 32 : 0.f;
 		const float albumW = spec.album && r.w > 560 ? std::floor((right - x) * 0.3f) : 0.f;
-		const float leadW = 44, coverW = spec.cover ? 54.f : 0.f;
-		const float titleX = x + leadW + coverW, titleW = right - timeW - dateW - albumW - titleX - 16;
+		const float leadW = !ui.phone ? 44.f : spec.number ? 34.f : 0.f, coverSide = ui.touch ? 46.f : 40.f, coverW = spec.cover ? coverSide + 14 : 0.f;
+		const float titleX = x + leadW + coverW, titleW = timeX - dateW - albumW - titleX - (ui.phone ? 6.f : 16.f);
 		const float albumX = titleX + titleW + 16, dateX = albumX + albumW;
 		auto numberW = [&](float w)
 		{
@@ -165,13 +167,18 @@ namespace mp::screens
 			const bool sel = selected.count(row.key) != 0;
 			const bool playing = isQueue ? row.key == currentUid : current && current->id == row.track;
 			const Rect lead{rr.x, rr.y, leadW + 4, rr.h};
-			const bool overLead = ui.hovering(lead) && !app.drag.active;
-			const Ui::Hit hit = ui.interact(id, rr);
+			const bool overLead = !ui.touch && ui.hovering(lead) && !app.drag.active;
+			// before the row, they lie on top of it
+			const Rect more{timeX + timeW, rr.y, 40, rr.h}, grip{more.right() + 4, rr.y, 40, rr.h};
+			const bool moreHit = ui.touch && ui.interact(ui.id("more", row.key), more).clicked;
+			const bool gripHit = ui.touch && spec.reorder && ui.interact(ui.id("grip", row.key), grip).held && ui.in.pressed[0];
+			const Ui::Hit hit = ui.interact(id, rr, ui.touch);
+			const bool lifted = app.drag.active && dragHere && app.drag.keys.front() == row.key;
 			if (sel)
 			{
 				g.fillRect(rr, t.accentSoft, 6);
 			}
-			if (hit.hovered && !app.drag.active)
+			if ((hit.hovered && !app.drag.active) || (ui.touch && lifted))
 			{
 				g.fillRect(rr, t.hover, 6);
 			}
@@ -181,7 +188,11 @@ namespace mp::screens
 
 			// number, what is playing, or a play button under the pointer
 			const Rect leadIcon{lead.x + 14, rr.cy() - 9, 18, 18};
-			if (hit.hovered && !app.drag.active && !track->missing)
+			if (ui.touch && !spec.number && leadW == 0)
+			{
+				// the cover shows what is playing
+			}
+			else if (hit.hovered && !ui.touch && !app.drag.active && !track->missing)
 			{
 				g.icon(playing && app.player->playing() ? "pause" : "play", leadIcon, overLead ? t.accent : t.text);
 			}
@@ -196,11 +207,17 @@ namespace mp::screens
 			}
 			if (spec.cover)
 			{
-				cover(app, ui, {x + leadW, rr.cy() - 20, 40, 40}, track, behind, 4);
+				const Rect art{x + leadW, rr.cy() - coverSide / 2, coverSide, coverSide};
+				cover(app, ui, art, track, behind, 4);
+				if (playing && leadW == 0)
+				{
+					g.fillRect(art, Color::rgb(0x000000, 0x90), 4);
+					g.icon(app.player->playing() ? "volume" : "pause", {art.cx() - 10, art.cy() - 10, 20, 20}, t.accent);
+				}
 			}
 			const float lineA = g.lineHeight(14), lineB = g.lineHeight(13), textY = rr.cy() - (lineA + lineB + 1) / 2;
 			g.textIn(FontWeight::Regular, 14, {titleX, textY, titleW, lineA}, track->title, main);
-			g.textIn(FontWeight::Regular, 13, {titleX, textY + lineA + 1, titleW, lineB}, track->missing ? track->artist + " · file missing" : track->artist, second);
+			g.textIn(FontWeight::Regular, 13, {titleX, textY + lineA + 1, titleW, lineB}, track->missing ? track->artist + " · file missing" : ui.phone ? formatTime(track->tags.durationMs) + " · " + track->artist : track->artist, second);
 			if (albumW > 0)
 			{
 				g.textIn(FontWeight::Regular, 13, {albumX, rr.y, albumW - 16, rr.h}, track->album, second);
@@ -209,7 +226,18 @@ namespace mp::screens
 			{
 				g.textIn(FontWeight::Regular, 13, {dateX, rr.y, numberW(dateW), rr.h}, formatDate(track->tags.date), second, 2);
 			}
-			g.textIn(FontWeight::Regular, 13, {right - timeW, rr.y, timeW - 8, rr.h}, formatTime(track->tags.durationMs), second, 2);
+			if (timeW > 0)
+			{
+				g.textIn(FontWeight::Regular, 13, {timeX, rr.y, timeW - 8, rr.h}, formatTime(track->tags.durationMs), second, 2);
+			}
+			if (ui.touch)
+			{
+				g.icon("more", {more.cx() - 10, more.cy() - 10, 20, 20}, t.textDim);
+				if (spec.reorder)
+				{
+					g.icon("grip", {grip.cx() - 10, grip.cy() - 10, 20, 20}, lifted ? t.accent : t.textDim);
+				}
+			}
 
 			// mouse
 			const auto activate = [&]
@@ -227,6 +255,24 @@ namespace mp::screens
 					app.play(rows, i);
 				}
 			};
+			if (ui.touch)
+			{
+				// a tap plays, holding opens the menu, holding and moving gives the row a new place
+				if (hit.clicked)
+				{
+					playing ? app.openNowPlaying() : activate();
+				}
+				if (moreHit || hit.rightClicked)
+				{
+					menuFor = i;
+				}
+				if (spec.reorder && (gripHit || (hit.dragStarted && ui.in.down[0])))
+				{
+					app.drag = {true, {row.track}, {row.key}, spec.key};
+					ui.holdScroll();
+				}
+				continue;
+			}
 			if (hit.clicked && overLead)
 			{
 				activate();
@@ -315,49 +361,56 @@ namespace mp::screens
 
 		// column titles stay at the top once the header has scrolled away
 		const float ty = std::max(r.y, top + spec.headerH);
-		g.fillRect({r.x, ty, r.w - 12, kColumnsH}, t.bg);
-		g.fillRect({r.x + kPad - 8, ty + kColumnsH - 1, r.w - 2 * kPad + 16, 1}, t.border);
-		const Sorting sorting = spec.sorting.empty() ? Sorting{} : app.settings.sorting(spec.sorting, {});
-		auto column = [&](const char *name, SortBy by, const Rect &c, int align)
+		if (kColumnsH > 0)
 		{
-			const bool sortable = !spec.sorting.empty(), used = sortable && sorting.by == by;
-			Color color = used ? t.text : t.textDim;
-			if (sortable)
+			g.fillRect({r.x, ty, r.w - 12, kColumnsH}, t.bg);
+			g.fillRect({r.x + kPad - 8, ty + kColumnsH - 1, r.w - 2 * kPad + 16, 1}, t.border);
+			const Sorting sorting = spec.sorting.empty() ? Sorting{} : app.settings.sorting(spec.sorting, {});
+			auto column = [&](const char *name, SortBy by, const Rect &c, int align)
 			{
-				const Ui::Hit h = ui.interact(ui.id("column", uint64_t(by)), c);
-				if (h.hovered)
+				const bool sortable = !spec.sorting.empty(), used = sortable && sorting.by == by;
+				Color color = used ? t.text : t.textDim;
+				if (sortable)
 				{
-					ui.setCursor(SDL_SYSTEM_CURSOR_POINTER);
-					color = t.text;
+					const Ui::Hit h = ui.interact(ui.id("column", uint64_t(by)), c);
+					if (h.hovered)
+					{
+						ui.setCursor(SDL_SYSTEM_CURSOR_POINTER);
+						color = t.text;
+					}
+					if (h.clicked)
+					{
+						app.settings.setSorting(spec.sorting, {by, used ? !sorting.descending : by == SortBy::Released});
+					}
 				}
-				if (h.clicked)
+				const float w = g.textWidth(FontWeight::SemiBold, 12, name);
+				g.textIn(FontWeight::SemiBold, 12, c, name, color, align);
+				if (used)
 				{
-					app.settings.setSorting(spec.sorting, {by, used ? !sorting.descending : by == SortBy::Released});
+					const float ax = align == 2 ? c.right() - w - 16 : c.x + w + 4;
+					g.icon(sorting.descending ? "arrow-down" : "arrow-up", {ax, c.cy() - 6, 12, 12}, t.accent);
 				}
-			}
-			const float w = g.textWidth(FontWeight::SemiBold, 12, name);
-			g.textIn(FontWeight::SemiBold, 12, c, name, color, align);
-			if (used)
+			};
+			g.textIn(FontWeight::SemiBold, 12, {r.x + kPad - 6, ty, leadW - 4, kColumnsH}, "#", t.textDim, 1);
+			column("Title", SortBy::Title, {titleX, ty, titleW, kColumnsH}, 0);
+			if (albumW > 0)
 			{
-				const float ax = align == 2 ? c.right() - w - 16 : c.x + w + 4;
-				g.icon(sorting.descending ? "arrow-down" : "arrow-up", {ax, c.cy() - 6, 12, 12}, t.accent);
+				column("Album", SortBy::Album, {albumX, ty, albumW - 16, kColumnsH}, 0);
 			}
-		};
-		g.textIn(FontWeight::SemiBold, 12, {r.x + kPad - 6, ty, leadW - 4, kColumnsH}, "#", t.textDim, 1);
-		column("Title", SortBy::Title, {titleX, ty, titleW, kColumnsH}, 0);
-		if (albumW > 0)
-		{
-			column("Album", SortBy::Album, {albumX, ty, albumW - 16, kColumnsH}, 0);
+			if (dateW > 0)
+			{
+				column("Released", SortBy::Released, {dateX, ty, numberW(dateW), kColumnsH}, 2);
+			}
+			column("Time", SortBy::Length, {timeX, ty, timeW - 8, kColumnsH}, 2);
 		}
-		if (dateW > 0)
-		{
-			column("Released", SortBy::Released, {dateX, ty, numberW(dateW), kColumnsH}, 2);
-		}
-		column("Time", SortBy::Length, {right - timeW, ty, timeW - 8, kColumnsH}, 2);
 		ui.endScroll();
 
 		std::vector<size_t> chosen;
-		if (menuFor || (active && (ui.in.key(SDLK_RETURN) || ui.in.key(SDLK_DELETE))))
+		if (menuFor && ui.touch)
+		{
+			chosen = {*menuFor};
+		}
+		else if (menuFor || (active && (ui.in.key(SDLK_RETURN) || ui.in.key(SDLK_DELETE))))
 		{
 			for (size_t i = 0; i < rows.size(); ++i)
 			{

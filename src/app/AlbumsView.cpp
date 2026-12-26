@@ -19,10 +19,10 @@ namespace mp::screens
 			built = key;
 			list = app.library.findAlbums(app.search, s);
 		}
-		const float headerH = 92;
+		const float headerH = 92, pad = ui.pad();
 		ui.pushId("albums");
 		const float off = ui.beginScroll(ui.id("grid"), r, headerH + albumGridHeight(ui, r.w, list.size()) + 16);
-		const Rect in{r.x + 24, r.y - off, r.w - 48, headerH};
+		const Rect in{r.x + pad, r.y - off, r.w - 2 * pad, headerH};
 		listHeader(app, ui, in, "Albums", formatCount(int64_t(list.size()), "album", "albums"), {});
 		sortButton(app, ui, {in.x, in.y + 26, in.w, 36}, "albums", {SortBy::Artist, false}, {{SortBy::Title, "Title"}, {SortBy::Artist, "Artist"}, {SortBy::Released, "Release date"}, {SortBy::Added, "Date added"}, {SortBy::Length, "Length"}});
 		if (list.empty())

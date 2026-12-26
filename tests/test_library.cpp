@@ -166,7 +166,7 @@ TEST_CASE("albums")
 {
 	SUBCASE("a tagged album artist joins songs of different artists and folders")
 	{
-		const Library l = make({song("a/1.mp3", "A", "Tyga/Quavo", "Legendary", "Tyga", 2), song("b/2.mp3", "B", "Tyga", "legendary", "TYGA", 1)});
+		const Library l = make({song("a/1.mp3", "A", "Cyril/Gustav", "Společně", "Cyril", 2), song("b/2.mp3", "B", "Cyril", "společně", "CYRIL", 1)});
 		REQUIRE(l.albums().size() == 1);
 		CHECK(titles(l, l.albums()[0].tracks) == Names{"B", "A"});
 	}
@@ -205,9 +205,9 @@ TEST_CASE("albums")
 	}
 	SUBCASE("an album of two artists belongs to both")
 	{
-		const Library l = make({song("a/1.mp3", "A", "Zuna/Azet", "Super Plus", "Zuna/Azet")});
-		CHECK(l.artist("zuna")->albums.size() == 1);
-		CHECK(l.artist("azet")->albums.size() == 1);
+		const Library l = make({song("a/1.mp3", "A", "Adam/Boris", "Dvojice", "Adam/Boris")});
+		CHECK(l.artist("adam")->albums.size() == 1);
+		CHECK(l.artist("boris")->albums.size() == 1);
 	}
 }
 

@@ -86,6 +86,14 @@ namespace mp
 				{
 					continue;
 				}
+#ifdef __ANDROID__
+				// the whole phone was chosen: sounds of the system and of other apps are no music
+				static const std::set<std::string> kNoMusic = {"Android", "Alarms", "Notifications", "Ringtones", "Recordings", "DCIM"};
+				if (rel.empty() && kNoMusic.count(name) && fs::is_directory(dir / "Android", ec))
+				{
+					continue;
+				}
+#endif
 				const std::string path = rel.empty() ? name : rel + "/" + name;
 				std::error_code fileEc;
 				if (e.is_directory(fileEc))

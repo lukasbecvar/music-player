@@ -25,6 +25,7 @@ namespace mp
 			Font(const Font &) = delete;
 			Font &operator=(const Font &) = delete;
 			bool ok() const { return m_ok; }
+			void dropTextures(); // drawn anew when needed
 			const Glyph &glyph(uint32_t cp, int px);
 			float ascent(int px) const;
 			float kern(uint32_t a, uint32_t b, int px) const;

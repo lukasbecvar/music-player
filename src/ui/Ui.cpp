@@ -29,9 +29,10 @@ namespace mp
 		in = input;
 		width = w;
 		height = h;
+		phone = touch && (w < 720 || h < 500);
 		m_scrollbars.clear();
 		dt = std::min(dtSeconds, 0.1f);
-		time += dt;
+		time += dtSeconds;
 		m_redraw = false;
 		m_nextFrame = 1e9;
 		m_cursor = SDL_SYSTEM_CURSOR_DEFAULT;
@@ -60,9 +61,9 @@ namespace mp
 		{
 			m_active = 0;
 		}
-		if (m_active && in.down[0] && !m_longFired && time - m_pressTime > 0.4)
+		if (in.touch && in.down[0] && !m_longFired)
 		{
-			redrawIn(0.05); // long-press timer needs a frame
+			redrawIn(0.05); // a finger that rests sends no events, the long press needs frames to be noticed
 		}
 	}
 
@@ -78,6 +79,7 @@ namespace mp
 		{
 			m_active = 0;
 			m_touchScroll = 0;
+			m_holdScroll = false;
 		}
 	}
 
@@ -157,6 +159,10 @@ namespace mp
 			{
 				m_longFired = true;
 				h.longPressed = true;
+				if (in.touch && onLongPress)
+				{
+					onLongPress();
+				}
 				redraw();
 			}
 			if (in.down[0] && movedFar && !m_dragStarted && (!in.touch || m_longFired))
@@ -654,8 +660,23 @@ namespace mp
 			s.grabY = in.my, s.grabOffset = s.offset, s.velocity = 0;
 			s.flinging = false; // a touch stops the coasting list
 			s.target = s.offset;
+			// long lists can be pulled by the handle
+			s.dragging = contentH > view.h * 6 && s.thumb.inset(-14, -8).contains(in.mx, in.my);
 		}
-		if (in.touch && in.down[0] && !m_touchScroll && hovering(view) && std::abs(in.my - m_pressY) > 12 && !m_longFired && s.grabOffset >= 0)
+		if (in.touch && s.dragging)
+		{
+			if (in.down[0])
+			{
+				s.target = s.offset = std::clamp(s.grabOffset + (in.my - s.grabY) * maxOff / std::max(1.f, view.h - 8 - s.thumb.h), 0.f, maxOff);
+				m_holdScroll = m_consumed = true;
+			}
+			else
+			{
+				s.dragging = false;
+			}
+			redraw();
+		}
+		if (in.touch && in.down[0] && !m_touchScroll && !m_holdScroll && hovering(view) && std::abs(in.my - m_pressY) > 12 && !m_longFired && s.grabOffset >= 0)
 		{
 			m_touchScroll = id;
 			m_active = 0; // cancel the press on the item below
@@ -723,6 +744,14 @@ namespace mp
 		const float thumbH = std::max(32.f, trackH * f.view.h / s.contentH);
 		const float maxOff = s.contentH - f.view.h;
 		const float thumbY = f.view.y + 4 + (trackH - thumbH) * (s.offset / maxOff);
+		if (touch)
+		{
+			const bool tall = s.contentH > f.view.h * 6;
+			const float tw = s.dragging ? 8.f : tall ? 5.f : 3.f, h = tall ? std::max(48.f, thumbH) : thumbH;
+			s.thumb = {f.view.right() - tw - 2, f.view.y + 4 + (trackH - h) * (s.offset / maxOff), tw, h};
+			g.fillRect(s.thumb, s.dragging ? t.accent : t.textDim.alpha(0.45f), tw / 2);
+			return;
+		}
 		const Rect hit{f.view.right() - 12, f.view.y, 12, f.view.h};
 		m_scrollbars.push_back(hit); // the window keeps its resize border thin here (main hit test)
 		const Id bar = f.id ^ 0x5a5a5a5a;
@@ -793,7 +822,7 @@ namespace mp
 
 	void Ui::drawMenu()
 	{
-		const float itemH = 34, sepH = 9, pad = 6;
+		const float itemH = touch ? 46.f : 34.f, sepH = 9, pad = 6;
 		float h = pad * 2;
 		float w = m_menuW;
 		for (const auto &m : m_menu)

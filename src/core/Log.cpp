@@ -4,6 +4,9 @@
 #include <ctime>
 #include <filesystem>
 #include <mutex>
+#ifdef __ANDROID__
+#include <android/log.h>
+#endif
 
 namespace mp::log
 {
@@ -67,7 +70,12 @@ namespace mp::log
 		char ts[32];
 		std::strftime(ts, sizeof ts, "%Y-%m-%dT%H:%M:%S", &tm);
 		const std::lock_guard l(g_mutex);
+#ifdef __ANDROID__
+		static const int priorities[] = {ANDROID_LOG_DEBUG, ANDROID_LOG_INFO, ANDROID_LOG_WARN, ANDROID_LOG_ERROR};
+		__android_log_print(priorities[int(level)], "MusicPlayer", "%s: %s", category, message.c_str());
+#else
 		std::fprintf(stderr, "%s.%03d [%s] %s: %s\n", ts, int(ms % 1000), names[int(level)], category, message.c_str());
+#endif
 		if (g_file)
 		{
 			std::fprintf(g_file, "%s.%03d [%s] %s: %s\n", ts, int(ms % 1000), names[int(level)], category, message.c_str());
