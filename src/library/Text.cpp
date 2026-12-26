@@ -2,7 +2,6 @@
 #include "core/Util.h"
 #include <algorithm>
 #include <cctype>
-#include <chrono>
 
 namespace mp
 {
@@ -503,8 +502,10 @@ namespace mp
 		{
 			return year * 10000;
 		}
-		const std::chrono::year_month_day full{std::chrono::year(year), std::chrono::month(unsigned(month)), std::chrono::day(unsigned(day))};
-		return year * 10000 + month * 100 + (full.ok() ? day : 0);
+		static const int days[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+		const bool leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+		const int last = days[month - 1] + (month == 2 && leap);
+		return year * 10000 + month * 100 + (day <= last ? day : 0);
 	}
 
 	std::string formatDate(int date)

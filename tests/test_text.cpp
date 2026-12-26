@@ -94,6 +94,9 @@ TEST_CASE("numbers and years")
 	CHECK(parseDate("2017") == 20170000);
 	CHECK(parseDate("2017-00-00") == 20170000);
 	CHECK(parseDate("2017-02-31") == 20170200);
+	CHECK(parseDate("2017-02-29") == 20170200);
+	CHECK(parseDate("2016-02-29") == 20160229);
+	CHECK(parseDate("2017-12-31") == 20171231);
 	CHECK(parseDate("8. december 2019") == 20190000);
 	CHECK(parseDate("℗ 2020 Label 7") == 20200000);
 	CHECK(parseDate("unknown") == 0);
