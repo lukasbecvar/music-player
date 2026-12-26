@@ -20,20 +20,6 @@ By default the build limits CPU and memory so the machine stays usable: `JOBS=2 
 On an idle machine: `JOBS=8 CPUS=8 MEM=8g ./build.sh`.
 Packages: `./build.sh appimage | deb | rpm | windows | release`. The Windows tools are in a separate `windows` image.
 
-## GitHub Actions
-- **CI** (`.github/workflows/ci.yml`): unit tests and a native build on every push and pull request.
-- **Release** (`.github/workflows/release.yml`): when a GitHub release is published, separate jobs build and attach:
-  | file | for |
-  |---|---|
-  | `music-player-<ver>-linux-x86_64`, `…-aarch64` | the plain Linux binary |
-  | `MusicPlayer-<ver>-x86_64.AppImage`, `…-aarch64.AppImage` | any distribution |
-  | `music-player_<ver>_amd64.deb`, `…_arm64.deb` | Debian / Ubuntu |
-  | `music-player-<ver>-1.x86_64.rpm`, `….aarch64.rpm` | Fedora / openSUSE / RHEL |
-  | `MusicPlayer-<ver>-windows-x64.exe` | Windows on x86-64 (single file) |
-  | `SHA256SUMS` | checksums |
-  The Linux files are built for x86-64 and 64-bit ARM, each on a machine of its own kind.
-  The version comes from the tag (`v1.2.0` → `1.2.0`). The Linux files need glibc 2.35+ (Debian 12, Ubuntu 22.04, Fedora 36 and newer).
-
 ## Features
 - **Formats:** MP3, FLAC, M4A (AAC, ALAC), OGG, Opus, WAV, AIFF, WMA, APE and WavPack.
 - **Library:** the folder is read in the background and songs appear as they are found. Later starts read only new and changed files. A moved or renamed file keeps its place in playlists, a missing one stays there greyed out. When the disk is not connected the library stays and offers Try again.
@@ -85,7 +71,6 @@ Packages: `./build.sh appimage | deb | rpm | windows | release`. The Windows too
 | nlohmann/json | 3.12.0 | MIT | settings (`third_party/nlohmann`) |
 | doctest | 2.5.3 | MIT | unit tests only (`third_party/doctest`) |
 | Inter | 4.1 | SIL Open Font License 1.1 (`assets/fonts/OFL.txt`) | UI font |
-
 What the author's collection looks like and which rules came from it: [docs/music-survey.md](docs/music-survey.md).
 
 ## License

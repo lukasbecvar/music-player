@@ -6,7 +6,8 @@ function(mp_embed_assets out dir)
         COMMAND ${CMAKE_COMMAND} -DOUT=${out} -DDIR=${dir} -DLIST=${out}.files -P ${CMAKE_CURRENT_FUNCTION_LIST_FILE}
         DEPENDS ${CMAKE_CURRENT_FUNCTION_LIST_FILE} ${files}
         COMMENT "Embedding assets"
-        VERBATIM)
+        VERBATIM
+    )
 endfunction()
 
 if(CMAKE_SCRIPT_MODE_FILE AND DEFINED OUT)
